@@ -18,9 +18,7 @@ for (const fragment of [
   '/paddy-logo-granate.png',
   'PaddyTools',
   'KPIs',
-  'Preparar pedidos',
   'WooCommerce',
-  'Hotline',
   'Reservas',
   'Ver reservas',
   'Generar reserva',
@@ -36,9 +34,7 @@ if (!page.includes('@/components/dashboard/dashboard-header'))
 for (const prop of [
   'sessionUser={sessionUser}',
   "window.location.assign('/kpis')",
-  "window.location.assign('/preparar-pedidos')",
   "window.open('/api/woocommerce-admin', '_blank', 'noopener,noreferrer')",
-  "window.location.assign('/hotline')",
   'void openReservation()',
   'void logout()',
 ]) {
@@ -50,4 +46,12 @@ if (!wooAdminRoute.includes("'https://paddy.es/wp-admin/'"))
 if (!css.includes('@media (min-width: 391px) and (max-width: 520px)'))
   throw new Error('Falta la distribución específica para móviles tipo iPhone.');
 
+const links = readFileSync(resolve(root, 'components/dashboard/dashboard-module-links.tsx'), 'utf8');
+const searchPanel = readFileSync(resolve(root, 'components/dashboard/global-search-panel.tsx'), 'utf8');
+for (const href of ['/preparar-pedidos', '/gestionar-devoluciones', '/hotline', '/inventarios']) {
+  if (!links.includes(href)) throw new Error(`Falta el acceso ${href}.`);
+}
+if (!component.includes('<DashboardModuleLink') || !searchPanel.includes('<DashboardModuleLink') ||
+    !css.includes('@media (min-width: 1024px) and (hover: hover) and (pointer: fine)'))
+  throw new Error('Los accesos deben estar disponibles en el menú móvil y en la banda de ordenador.');
 console.log('Cabecera principal verificada.');
