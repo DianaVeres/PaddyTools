@@ -32,6 +32,8 @@ assert.ok(page.includes('Descargar revisión'), 'debe existir una copia de revis
 assert.ok(page.includes("item.description || 'Artículo sin identificar'"), 'el recuento debe mostrar la descripción del producto');
 assert.ok(page.includes('Exportar STM parcial'), 'debe existir la exportación de regularización parcial a STM');
 assert.ok(page.includes("['PARCIAL', active.season, active.warehouse"), 'el archivo STM debe declarar la regularización parcial');
-assert.ok(header.includes('Inventarios'), 'Inventarios debe ser accesible desde la cabecera');
+assert.ok(header.includes('<DashboardModuleLink') &&
+  readFileSync(resolve(root, 'components/dashboard/dashboard-module-links.tsx'), 'utf8').includes("href: '/inventarios'"),
+  'Inventarios debe ser accesible desde los accesos compartidos');
 
 console.log('Módulo de inventarios con PDA verificado.');
