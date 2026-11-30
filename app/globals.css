@@ -3055,8 +3055,10 @@ a {
   display: none;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 1023px), (hover: none) and (pointer: coarse) {
   .topbar {
+    display: grid;
+    height: auto;
     grid-template-columns: minmax(0, 1fr) auto;
     min-height: 0;
     gap: 6px 8px;
@@ -3087,7 +3089,13 @@ a {
     padding: 0;
   }
 
+  .topbar .kpi-timer-slot {
+    justify-self: stretch;
+    width: auto;
+  }
+
   .topbar .top-actions {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
