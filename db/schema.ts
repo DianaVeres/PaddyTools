@@ -490,6 +490,7 @@ export const orderPreparationCompletions = sqliteTable(
     reservationSummary: text('reservation_summary').notNull().default(''),
     completionDate: text('completion_date').notNull(),
     completedAt: integer('completed_at', { mode: 'timestamp_ms' }).notNull(),
+    archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
   },
   (table) => [
     index('idx_order_preparation_completion_date').on(

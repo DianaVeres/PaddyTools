@@ -1,5 +1,11 @@
 import { reservationBarcodeMatches } from './reservation-preparation.ts';
 
+export const ARCHIVABLE_PREPARATION_TREATMENTS = ['school-ready', 'sent'] as const;
+
+export function canArchivePreparedOrder(treatment: string) {
+  return ARCHIVABLE_PREPARATION_TREATMENTS.some((value) => value === treatment);
+}
+
 export type PreparationTreatment =
   | 'school-ready'
   | 'store-ready'

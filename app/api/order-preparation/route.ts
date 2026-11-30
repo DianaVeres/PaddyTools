@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { inventoryCatalog, orderPreparationCompletions } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
@@ -16,6 +16,7 @@ import { isDeliveredReservation } from '@/lib/reservation-preparation';
 import { lookupMondayRecords } from '@/lib/monday-lookup';
 import { acceptedPaymentStatusSlug } from '@/lib/woo-initial-status-count';
 import {
+  ARCHIVABLE_PREPARATION_TREATMENTS,
   isTotalPreparationReservation,
   preparationRoute,
   preparedTreatment,
@@ -116,8 +117,9 @@ export async function GET(request: NextRequest) {
             barcodes: barcodesForPreparationItem(item, catalog),
           })),
         })),
+      finalizedToday: completions.filter((row) => row.completionDate === today).length,
       preparedToday: completions
-        .filter((row) => row.completionDate === today)
+        .filter((row) => row.completionDate === today && !row.archivedAt)
         .map((row) => ({ ...row, treatment: preparedTreatment(row) })),
     });
   } catch (error) {
@@ -247,6 +249,7 @@ export async function POST(request: NextRequest) {
         timeZone: 'Europe/Madrid',
       }).format(now),
       completedAt: now,
+      archivedAt: null,
     };
     await getDb()
       .insert(orderPreparationCompletions)
@@ -379,6 +382,30 @@ export async function PUT(request: NextRequest) {
       },
       { status: 400 },
     );
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const user = await getSessionUser(request);
+  if (!user?.permissions.includes('pedidos'))
+    return NextResponse.json({ error: 'Sin permiso para archivar pedidos.' }, { status: user ? 403 : 401 });
+
+  const body = await request.json().catch(() => null) as { orderId?: unknown } | null;
+  const orderId = body?.orderId;
+  if (typeof orderId !== 'number' || !Number.isSafeInteger(orderId) || orderId <= 0)
+    return NextResponse.json({ error: 'El pedido no es válido.' }, { status: 400 });
+  try {
+    const [archived] = await getDb().update(orderPreparationCompletions)
+      .set({ archivedAt: sql`coalesce(${orderPreparationCompletions.archivedAt}, ${Date.now()})` })
+      .where(and(
+        eq(orderPreparationCompletions.orderId, orderId),
+        inArray(orderPreparationCompletions.treatment, ARCHIVABLE_PREPARATION_TREATMENTS),
+      )).returning({ id: orderPreparationCompletions.orderId });
+    if (!archived)
+      return NextResponse.json({ error: 'Solo puedes archivar pedidos preparados o enviados.' }, { status: 409 });
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: 'No se pudo archivar el pedido. Inténtalo de nuevo.' }, { status: 502 });
   }
 }
 

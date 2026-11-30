@@ -17,6 +17,7 @@ import {
   Minus,
   Plus,
   RefreshCw,
+  Archive,
   RotateCcw,
   ScanLine,
   ScanBarcode,
@@ -45,6 +46,7 @@ import {
   reservationSize,
   reservationPrefillStorageKey,
 } from '@/lib/reservation-prefill';
+import { canArchivePreparedOrder } from '@/lib/order-preparation-routing';
 import './preparar-pedidos.css';
 
 const PREPARATION_TIMER_KEY = 'order-preparation';
@@ -117,6 +119,7 @@ export default function PrepararPedidosPage() {
     null,
   );
   const [markingSent, setMarkingSent] = useState(false);
+  const [archivingOrderId, setArchivingOrderId] = useState<number | null>(null);
   const [reopeningOrderId, setReopeningOrderId] = useState<number | null>(null);
   const scanInputRef = useRef<HTMLInputElement>(null);
   const lastScanRef = useRef({ code: '', at: 0 });
@@ -128,10 +131,11 @@ export default function PrepararPedidosPage() {
       const data = await responseJson<{
         orders: PreparationOrder[];
         preparedToday: PreparedOrder[];
+        finalizedToday: number;
       }>(await fetch('/api/order-preparation', { cache: 'no-store' }));
       setOrders(data.orders);
       setPreparedToday(data.preparedToday || []);
-      setFinalizedToday(data.preparedToday?.length || 0);
+      setFinalizedToday(data.finalizedToday ?? data.preparedToday?.length ?? 0);
       const requestedOrder = new URLSearchParams(window.location.search)
         .get('order')
         ?.trim()
@@ -478,8 +482,27 @@ export default function PrepararPedidosPage() {
     }
   }
 
+  async function archivePreparedOrder(order: PreparedOrder) {
+    if (archivingOrderId || reopeningOrderId) return;
+    setArchivingOrderId(order.orderId);
+    setFinishMessage('');
+    try {
+      await responseJson(await fetch('/api/order-preparation', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ orderId: order.orderId }),
+      }));
+      setPreparedToday((current) => current.filter((item) => item.orderId !== order.orderId));
+      setFinishMessage(`Pedido #${order.orderNumber} archivado.`);
+    } catch (error) {
+      setFinishMessage(error instanceof Error ? error.message : 'No se pudo archivar el pedido.');
+    } finally {
+      setArchivingOrderId(null);
+    }
+  }
+
   async function reopenPreparedOrder(order: PreparedOrder) {
-    if (reopeningOrderId) return;
+    if (reopeningOrderId || archivingOrderId) return;
     if (
       !window.confirm(
         `¿Volver a abrir el pedido #${order.orderNumber}? Regresará a Pago aceptado y aparecerá otra vez en pendientes.`,
@@ -879,7 +902,7 @@ export default function PrepararPedidosPage() {
                     type="button"
                     variant="outline"
                     className="reopen-prepared-button"
-                    disabled={reopeningOrderId === order.orderId}
+                    disabled={reopeningOrderId === order.orderId || archivingOrderId !== null}
                     onClick={() => void reopenPreparedOrder(order)}
                   >
                     <RotateCcw />
@@ -887,6 +910,12 @@ export default function PrepararPedidosPage() {
                       ? 'Reabriendo…'
                       : 'Volver a abrir'}
                   </Button>
+                  {canArchivePreparedOrder(order.treatment) && (
+                    <Button type="button" variant="outline" disabled={archivingOrderId !== null || reopeningOrderId !== null}
+                      onClick={() => void archivePreparedOrder(order)}>
+                      <Archive /> {archivingOrderId === order.orderId ? 'Archivando…' : 'Archivar'}
+                    </Button>
+                  )}
                 </article>
               ))}
             </div>
