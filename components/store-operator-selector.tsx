@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { STORE_SESSION_EMAIL, type SessionOperator } from '@/lib/session-operator';
+import { STORE_OPERATOR_PAGE, STORE_SESSION_EMAIL, type SessionOperator } from '@/lib/session-operator';
 
-export function StoreOperatorSelector() {
+export function StoreOperatorSelector({ required = false }: { required?: boolean }) {
   const pathname = usePathname();
   const [operators, setOperators] = useState<SessionOperator[] | null>(null);
   const [selected, setSelected] = useState('');
@@ -12,7 +12,7 @@ export function StoreOperatorSelector() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    if (pathname === '/login') return;
+    if (pathname === '/login' || (pathname === STORE_OPERATOR_PAGE && !required)) return;
     const controller = new AbortController();
     async function load() {
       const options = { cache: 'no-store' as const, signal: controller.signal };
@@ -33,7 +33,7 @@ export function StoreOperatorSelector() {
       if (!controller.signal.aborted) setNotice('No se pudo cargar el personal de Tienda.');
     });
     return () => controller.abort();
-  }, [pathname]);
+  }, [pathname, required]);
 
   async function choose(email: string) {
     if (saving) return;
@@ -46,6 +46,12 @@ export function StoreOperatorSelector() {
       const result = await response.json() as { operator: SessionOperator | null; error?: string };
       if (!response.ok) throw new Error(result.error || 'No se pudo cambiar el operador.');
       setSelected(result.operator?.email ?? '');
+      if (!result.operator && !required) window.location.reload();
+      if (result.operator && required) {
+        const next = new URLSearchParams(window.location.search).get('next') || '/';
+        const target = new URL(next.startsWith('/') && !next.startsWith('//') ? next : '/', window.location.origin);
+        window.location.replace(target.origin === window.location.origin && target.pathname !== STORE_OPERATOR_PAGE ? target.href : '/');
+      }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo cambiar el operador.');
     } finally {
@@ -53,17 +59,31 @@ export function StoreOperatorSelector() {
     }
   }
 
-  if (operators === null || pathname === '/login') return null;
-  return <div className="flex min-w-0 flex-wrap items-center gap-2 border-b bg-white px-3 py-2 text-sm print:hidden">
+  async function logout() {
+    setSaving(true);
+    setNotice('');
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST' });
+      if (!response.ok) throw new Error('No se pudo cerrar la sesión.');
+      window.location.replace('/login');
+    } catch {
+      setNotice('No se pudo cerrar la sesión. Inténtalo de nuevo.');
+      setSaving(false);
+    }
+  }
+
+  if (pathname === '/login' || (!required && (operators === null || pathname === STORE_OPERATOR_PAGE))) return null;
+  return <div className={required ? 'grid min-w-0 gap-3' : 'flex min-w-0 flex-wrap items-center gap-2 border-b bg-white px-3 py-2 text-sm print:hidden'}>
     <label className="flex min-w-0 flex-wrap items-center gap-2 font-semibold">
       Personal de Tienda
       <select className="max-w-full rounded-lg border bg-white px-2 py-1.5" value={selected}
-        disabled={saving || !operators.length} onChange={(event) => void choose(event.target.value)}>
+        disabled={saving || !operators?.length} onChange={(event) => void choose(event.target.value)}>
         <option value="">Seleccionar persona</option>
-        {operators.map((operator) => <option key={operator.email} value={operator.email}>{operator.displayName}</option>)}
+        {operators?.map((operator) => <option key={operator.email} value={operator.email}>{operator.displayName}</option>)}
       </select>
     </label>
     {notice && <span role="status">{notice}</span>}
-    {!notice && !selected && <span>Selecciona tu nombre antes de registrar una gestión.</span>}
+    {required && <button type="button" disabled={saving} className="w-fit underline" onClick={() => void logout()}>Cerrar sesión</button>}
+    {!notice && required && operators?.length === 0 && <p>Si tu nombre no aparece, Administración puede añadirlo en Permisos → Personal de Tienda.</p>}
   </div>;
 }

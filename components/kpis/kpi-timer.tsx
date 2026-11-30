@@ -1,5 +1,6 @@
 'use client';
 
+import { STORE_OPERATOR_PAGE } from '@/lib/session-operator';
 import { hasTechnicalOnlyAccess } from '@/lib/technical-sheet-access';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -64,7 +65,7 @@ export function KpiTimer() {
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setHeaderSlot(document.getElementById('kpi-timer-slot'));
-    if (window.location.pathname === '/login') return;
+    if (['/login', STORE_OPERATOR_PAGE].includes(window.location.pathname)) return;
     fetch('/api/auth/session', { cache: 'no-store' }).then(async (response) => {
       if (!response.ok) return;
       const data = (await response.json()) as {

@@ -14,6 +14,7 @@ for (const path of [
 assert.equal(isPublicApiRequest('/api/tickets', 'POST'), true);
 assert.equal(isPublicApiRequest('/api/tickets', 'GET'), false);
 for (const path of [
+  '/api/auth/operator',
   '/api/incidents',
   '/api/packing-lists',
   '/api/search',

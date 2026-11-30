@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
+import { STORE_OPERATOR_PAGE, STORE_SESSION_EMAIL } from '@/lib/session-operator';
 import { isPublicApiRequest } from '@/lib/api-access';
 import { hasTechnicalOnlyAccess } from '@/lib/technical-sheet-access';
 import { isPermissionsAdmin, moduleForPath } from '@/lib/module-permissions';
@@ -13,6 +14,19 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
 
   const user = await getSessionUser(request);
+  if (pathname === STORE_OPERATOR_PAGE && user?.email !== STORE_SESSION_EMAIL)
+    return NextResponse.redirect(new URL(user ? '/' : '/login', request.url));
+  if (user?.email === STORE_SESSION_EMAIL && !user.operator &&
+      pathname !== STORE_OPERATOR_PAGE && pathname !== '/api/auth/operator' &&
+      !isPublicApiRequest(pathname, request.method)) {
+    if (isApi) return NextResponse.json({
+      code: 'STORE_OPERATOR_REQUIRED',
+      error: 'Selecciona tu nombre para continuar en PaddyTools.',
+    }, { status: 403 });
+    const selection = new URL(STORE_OPERATOR_PAGE, request.url);
+    selection.searchParams.set('next', pathname + request.nextUrl.search);
+    return NextResponse.redirect(selection);
+  }
   if ((isTechnicalApi || isTechnicalPage) && !user?.permissions.includes('fichas')) {
     if (!isApi) return NextResponse.redirect(new URL(user ? '/' : '/login?next=/fichas-tecnicas', request.url));
     if (user) return NextResponse.json({ error: 'No tienes acceso a Fichas técnicas.' }, { status: 403 });
@@ -46,5 +60,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/api/:path*', '/', '/tic', '/fichas-tecnicas/:path*', '/preparar-pedidos/:path*', '/gestionar-devoluciones/:path*', '/preparar-reservas/:path*', '/incidencias/:path*', '/incidencias-app.html', '/packing-list/:path*', '/hotline/:path*', '/kpis/:path*', '/inventarios/:path*'],
+  matcher: ['/api/:path*', '/', '/seleccionar-personal', '/tic', '/fichas-tecnicas/:path*', '/preparar-pedidos/:path*', '/gestionar-devoluciones/:path*', '/preparar-reservas/:path*', '/incidencias/:path*', '/incidencias-app.html', '/packing-list/:path*', '/hotline/:path*', '/kpis/:path*', '/inventarios/:path*'],
 };
