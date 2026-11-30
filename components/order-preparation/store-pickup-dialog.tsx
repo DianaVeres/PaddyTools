@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { PickupSignatureImage } from '@/components/pickup-signature-image';
-import { isPickupSignature, MAX_SIGNATURE_POINTS, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, storePickupDate,
+import { isPickupSignature, readPickupSignature, MAX_SIGNATURE_POINTS, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, storePickupDate,
   type PickupSignature, type SignaturePoint } from '@/lib/store-pickup';
 
 type StorePickupOrder = { orderId: number; orderNumber: string; customerName: string; completedAt: string };
@@ -21,6 +21,7 @@ export function StorePickupDialog({ order, onClose, onSaved }: {
   const pointer = useRef<number | null>(null);
   const points = useRef(0);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<{ content: string; signature: PickupSignature } | null>(null);
   const [error, setError] = useState('');
 
   function position(event: PointerEvent<SVGSVGElement>): SignaturePoint {
@@ -62,14 +63,29 @@ export function StorePickupDialog({ order, onClose, onSaved }: {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId: order.orderId, completedAt: order.completedAt, sameCustomer, recipient, signature }),
       });
-      const result = await response.json() as { error?: string };
+      const result = await response.json() as { error?: string; receipt?: { content: string; pickup_signature: string } };
       if (!response.ok) throw new Error(result.error || 'No se pudo guardar la recogida.');
+      const storedSignature = result.receipt && readPickupSignature(result.receipt.pickup_signature);
+      if (!result.receipt || !storedSignature) throw new Error('No se pudo mostrar el justificante. Inténtalo de nuevo.');
+      setSaved({ content: result.receipt.content, signature: storedSignature });
+      setSaving(false);
       onSaved();
     } catch (error) {
       setError(error instanceof Error ? error.message : 'No se pudo guardar la recogida.');
       setSaving(false);
     }
   }
+
+  if (saved) return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+        <DialogTitle>Recogida archivada</DialogTitle>
+        <DialogDescription>{saved.content}</DialogDescription>
+        <PickupSignatureImage signature={saved.signature} className="aspect-[30/11] w-full rounded-lg border bg-white" />
+        <Button type="button" className="justify-self-end" onClick={onClose}>Cerrar</Button>
+      </DialogContent>
+    </Dialog>
+  );
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>

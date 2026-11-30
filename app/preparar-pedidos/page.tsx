@@ -960,7 +960,6 @@ export default function PrepararPedidosPage() {
       {pickupOrder && <StorePickupDialog order={pickupOrder} onClose={() => setPickupOrder(null)} onSaved={() => {
         setPreparedToday((current) => current.filter((order) => order.orderId !== pickupOrder.orderId));
         setFinishMessage(`Recogida del pedido #${pickupOrder.orderNumber} guardada en Notas.`);
-        setPickupOrder(null);
       }} />}
       <CustomerMessageDialog
         open={Boolean(shippingDraft)}

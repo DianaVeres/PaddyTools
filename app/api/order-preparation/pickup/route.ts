@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const now = new Date();
   try {
     const db = env.DB;
-    const results = await db.batch([
+    const results = await db.batch<{ content: string; pickup_signature: string }>([
       db.prepare(`
         INSERT INTO order_notes (id, order_number, kind, content, author_email, author_name, created_at, pickup_signature)
         SELECT ?, upper(trim(order_number)), 'nota',
@@ -46,10 +46,11 @@ export async function POST(request: Request) {
           AND EXISTS (SELECT 1 FROM order_notes WHERE id = ? AND pickup_signature IS NOT NULL)
         RETURNING order_id
       `).bind(now.getTime(), orderId, completedAt, noteId),
+      db.prepare('SELECT content, pickup_signature FROM order_notes WHERE id = ?').bind(noteId),
     ]);
     if (!results[1].results.length)
       return NextResponse.json({ error: 'El pedido ya no está disponible para esta recogida o le falta el nombre del cliente.' }, { status: 409 });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ receipt: results[2].results[0] });
   } catch {
     return NextResponse.json({ error: 'No se pudo guardar la recogida firmada. Inténtalo de nuevo.' }, { status: 502 });
   }

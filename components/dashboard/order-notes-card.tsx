@@ -103,10 +103,7 @@ export function OrderNotesCard({
                     </span>
                   </div>
                   <p>{note.content}</p>
-                  {signature && <details className="my-2">
-                    <summary className="cursor-pointer">Ver firma</summary>
-                    <PickupSignatureImage signature={signature} className="mt-2 aspect-[30/11] w-full max-w-md rounded-lg border bg-white" />
-                  </details>}
+                  {signature && <PickupSignatureImage signature={signature} className="mt-2 aspect-[30/11] w-full max-w-md rounded-lg border bg-white" />}
                   {note.authorName && <small>Por {note.authorName}</small>}
                 </div>
               </article>
