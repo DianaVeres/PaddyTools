@@ -78,8 +78,8 @@ const route = readFileSync(
 );
 for (const fragment of [
   'getSessionUser',
-  'workerEmail: user.email',
-  'workerName: user.displayName',
+  'workerEmail: sessionActor(user).email',
+  'workerName: sessionActor(user).displayName',
   "data.activity === 'mantenimiento'",
   'canManageMaintenance(user)',
   'Solo Administración puede registrar Mantenimiento.',
