@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { desc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/db';
 import { orderNotes, orderReturns } from '@/db/schema';
@@ -11,6 +11,7 @@ import { MONDAY_RESERVATION_OPTIONS } from '@/lib/monday-config';
 import { reservationSchoolFromArticle } from '@/lib/reservation-prefill';
 import { normalizeOrderNoteReference } from '@/lib/order-note';
 import { returnOrderReference, returnReceivedNote } from '@/lib/order-return';
+import { listReceivedReturns } from '@/lib/received-returns';
 import { loadWooOrderDetail } from '@/lib/woo-order-detail';
 
 const order = (reference: string) => loadWooOrderDetail(reference, env as unknown as Record<string, string>, {
@@ -32,9 +33,16 @@ export async function GET(request: NextRequest) {
     if (!request.nextUrl.searchParams.has('order')) {
       const page = Number(request.nextUrl.searchParams.get('page') ?? 0);
       if (!Number.isSafeInteger(page) || page < 0 || page > 10000) return error('Página no válida.', 400);
-      const rows = await getDb().select().from(orderReturns)
-        .orderBy(desc(orderReturns.receivedAt), desc(orderReturns.id)).limit(51).offset(page * 50);
-      return NextResponse.json({ rows: rows.slice(0, 50), hasMore: rows.length > 50 });
+      const params = request.nextUrl.searchParams;
+      const filters = {
+        from: params.get('from') || '', to: params.get('to') || '',
+        status: params.get('status') || '', query: (params.get('query') || '').trim(),
+      };
+      if ([filters.from, filters.to].some((date) => date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) ||
+          (filters.from && filters.to && filters.from > filters.to) ||
+          !['', 'ok', 'ko'].includes(filters.status) || filters.query.length > 120)
+        return error('Revisa las fechas y los filtros de búsqueda.', 400);
+      return NextResponse.json(await listReceivedReturns(page, filters, env as unknown as Record<string, string>));
     }
     const reference = returnOrderReference(request.nextUrl.searchParams.get('order') ?? '');
     if (!reference) return error('El QR no contiene un número de pedido válido.', 400);

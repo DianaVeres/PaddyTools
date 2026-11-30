@@ -86,6 +86,18 @@ function returnAttendedMeta(order: WooOrder) {
 
 // Solo se consideran nombres de artículos y metadatos identificados como
 // colegio. Incluir talla o color aquí provocaba falsos avisos en PackingList.
+export async function loadWooReturnDetails(orderId: number, config: Record<string, string>) {
+  const response = await wooFetch(`orders/${orderId}?context=edit&_fields=id,date_created,billing,meta_data&_=${Date.now()}`, config);
+  if (!response.ok) throw new Error(`WooCommerce respondió ${response.status}.`);
+  const order = await response.json() as WooOrder;
+  if (order.id !== orderId) throw new Error('No coincide el pedido de WooCommerce.');
+  return {
+    customer: clean(`${order.billing?.first_name ?? ''} ${order.billing?.last_name ?? ''}`),
+    date: clean(order.date_created).slice(0, 10),
+    attended: checkedValue(returnAttendedMeta(order)?.value),
+  };
+}
+
 export function wooOrderSchoolCandidates(order: WooOrder) {
   const candidates: string[] = [];
   const add = (value: unknown) => {

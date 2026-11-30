@@ -1,5 +1,6 @@
 'use client';
 
+import { ReturnsNavigation } from './returns-navigation';
 import { useRef, useState } from 'react';
 import { ScanBarcode } from 'lucide-react';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
@@ -150,6 +151,7 @@ export default function ReturnsPage() {
   }
 
   return <>
+    <ReturnsNavigation />
     <form className="grid min-w-0 gap-2 rounded-xl border bg-white p-3"
       onSubmit={(event) => { event.preventDefault(); void search(reference); }}>
       <label htmlFor="return-order">QR, referencia, nombre o teléfono</label>
