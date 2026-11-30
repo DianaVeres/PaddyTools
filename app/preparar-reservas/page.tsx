@@ -9,6 +9,7 @@ import type { DashboardMondayRecord as Reservation } from '@/lib/dashboard-types
 import { buildEmailLink, buildWhatsAppLink } from '@/lib/contact-links';
 import { buildShippingNote } from '@/lib/delivery-message';
 import { foldSearchText } from '@/lib/global-search';
+import { beginAutomaticWork, cancelAutomaticWork, completeAutomaticWork, readAutomaticWork } from '@/lib/kpi-auto-timer';
 import { printStandaloneLabel } from '@/lib/label-print';
 import { canPrepareReservation, reservationBarcodeMatches, reservationReference } from '@/lib/reservation-preparation';
 import '../preparar-pedidos/preparar-pedidos.css';
@@ -16,6 +17,7 @@ import '../preparar-pedidos/preparar-pedidos.css';
 const article = (row: Reservation) => row.articleDescription || row.article || row.code;
 const eligible = (row: Reservation) => canPrepareReservation(row.status, row.pending);
 const unitsToPrepare = (row: Reservation) => Number(row.pending.trim() || row.units);
+const TIMER_KEY = 'preparar-reservas';
 const panel = 'grid min-w-0 gap-3 rounded-xl border bg-white p-3';
 
 export default function PrepareReservationsPage() {
@@ -60,6 +62,10 @@ export default function PrepareReservationsPage() {
       setNotice('No se ha encontrado esa reserva en el listado de Monday.');
       return;
     }
+    const context = 'Reserva ' + key;
+    if (readAutomaticWork(TIMER_KEY)?.context !== context) cancelAutomaticWork(TIMER_KEY);
+    if (rows.some((row) => reservationReference(row.reference) === key && eligible(row)))
+      beginAutomaticWork(TIMER_KEY, 'preparacion_reservas', context);
     setReference(key);
     setScan('');
     setSelection([]);
@@ -105,6 +111,7 @@ export default function PrepareReservationsPage() {
     if (saving || scanInFlight.current || !selection.length) return;
     setSaving(true);
     setNotice('');
+    beginAutomaticWork(TIMER_KEY, 'preparacion_reservas', 'Reserva ' + reference);
     try {
       const response = await fetch('/api/reservation-preparation', {
         method: 'POST',
@@ -119,9 +126,24 @@ export default function PrepareReservationsPage() {
         data.updatedIds.includes(row.id) ? { ...row, status: data.status } : row,
       ));
       setSelection(data.failedIds);
-      setNotice(data.failedIds.length
+      let timingWarning = '';
+      const completed = group.filter((row) => data.updatedIds.includes(row.id) && eligible(row));
+      if (completed.length) {
+        try {
+          await completeAutomaticWork(TIMER_KEY, {
+            orders: 1,
+            products: completed.reduce((sum, row) => sum + (unitsToPrepare(row) || 0), 0),
+          });
+        } catch {
+          cancelAutomaticWork(TIMER_KEY);
+          timingWarning = ' No se pudo registrar el tiempo en KPIs.';
+        }
+        if (data.failedIds.length)
+          beginAutomaticWork(TIMER_KEY, 'preparacion_reservas', 'Reserva ' + reference);
+      }
+      setNotice((data.failedIds.length
         ? `Actualizadas en Monday: ${data.updatedIds.length}. Pendientes de reintentar: ${data.failedIds.length}.`
-        : `Prendas actualizadas en Monday: ${data.updatedIds.length}.`);
+        : `Prendas actualizadas en Monday: ${data.updatedIds.length}.`) + timingWarning);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo preparar la reserva.');
     } finally {

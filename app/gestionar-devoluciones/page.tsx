@@ -7,8 +7,11 @@ import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-cam
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { searchConnectedRecords, searchExactConnected } from '@/lib/dashboard-api';
+import { beginAutomaticWork, cancelAutomaticWork, completeAutomaticWork, readAutomaticWork } from '@/lib/kpi-auto-timer';
 import { normalizeReferenceInput } from '@/lib/global-search';
 import { isExactReturnReference, returnOrderReference, returnSearchTerm } from '@/lib/order-return';
+
+const TIMER_KEY = 'gestionar-devoluciones';
 
 type LookupMatch = {
   id: string;
@@ -50,6 +53,9 @@ export default function ReturnsPage() {
       const data = await response.json() as OrderResult & { error?: string };
       if (!response.ok) throw new Error(data.error);
       setReference('');
+      const context = 'Recepción del pedido ' + data.detail.number;
+      if (readAutomaticWork(TIMER_KEY)?.context !== context) cancelAutomaticWork(TIMER_KEY);
+      beginAutomaticWork(TIMER_KEY, 'recogidas', context);
       setResult(data);
       return true;
     } catch (error) {
@@ -119,6 +125,7 @@ export default function ReturnsPage() {
   }
 
   function select(itemId: number, kind: Receipt['kind']) {
+    if (result) beginAutomaticWork(TIMER_KEY, 'recogidas', 'Recepción del pedido ' + result.detail.number);
     setNotice('');
     setReceipt({ itemId, kind, pickupId: '', quantity: 1, description: '', shippingRequired: false, operationId: crypto.randomUUID() });
   }
@@ -141,8 +148,17 @@ export default function ReturnsPage() {
         const id = receipt.pickupId || result.pickups[0]?.id;
         setResult({ ...result, hasIncident: result.hasIncident || needsIncident, pickups: result.pickups.filter((pickup) => pickup.id !== id) });
       }
+      let timingWarning = '';
+      try {
+        await completeAutomaticWork(TIMER_KEY, {
+          orders: 1, products: receipt.quantity, notes: receipt.kind === 'incident' ? 'Incidencia' : 'Devolución',
+        });
+      } catch {
+        cancelAutomaticWork(TIMER_KEY);
+        timingWarning = ' No se pudo registrar el tiempo en KPIs.';
+      }
       setReceipt(null);
-      setNotice(data.pickupReceived ? 'Nota guardada. Recogida marcada como recibida.' : data.incidentCreated ? 'Incidencia creada y nota guardada en el pedido.' : 'Recepción guardada en las notas del pedido.');
+      setNotice((data.pickupReceived ? 'Nota guardada. Recogida marcada como recibida.' : data.incidentCreated ? 'Incidencia creada y nota guardada en el pedido.' : 'Recepción guardada en las notas del pedido.') + timingWarning);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo guardar la recepción.');
     } finally {
@@ -184,7 +200,7 @@ export default function ReturnsPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-bold">Pedido {result.detail.number}</h1>
         <Button type="button" variant="outline" disabled={busy} onClick={() => {
-          setResult(null); setReceipt(null); setMatches([]); setNotice(''); input.current?.focus();
+          cancelAutomaticWork(TIMER_KEY); setResult(null); setReceipt(null); setMatches([]); setNotice(''); input.current?.focus();
         }}>Leer otro pedido</Button>
       </div>
       {result.detail.items.map((item) => <article className="grid min-w-0 gap-2 rounded-lg border p-3" key={item.id}>

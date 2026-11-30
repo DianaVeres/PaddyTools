@@ -21,16 +21,17 @@ export const KPI_ACTIVITIES = [
   ['otro', 'Otra tarea'],
 ] as const;
 
-// PackingList y Hotline abren y cierran su propio contador. No deben aparecer
-// en el selector manual porque eso duplicaría el tiempo registrado.
+// Estos módulos abren y cierran su propio contador.
 export const AUTOMATIC_KPI_ACTIVITIES = [
   'preparacion',
   'packing',
   'correos',
   'reservas',
+  'preparacion_reservas',
+  'recogidas',
   'incidencias',
 ] as const;
-export const RETIRED_KPI_ACTIVITIES = ['comprobacion', 'estado_inicial'] as const;
+export const RETIRED_KPI_ACTIVITIES = ['comprobacion', 'estado_inicial', 'atencion_cliente'] as const;
 export const ADMIN_ONLY_KPI_ACTIVITIES = ['mantenimiento'] as const;
 export const MANUAL_KPI_ACTIVITIES = KPI_ACTIVITIES.filter(
   ([value]) =>
