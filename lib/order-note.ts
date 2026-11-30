@@ -7,6 +7,7 @@ export type OrderNoteRecord = {
   orderNumber: string;
   kind: OrderNoteKind;
   content: string;
+  pickupSignature?: string | null;
   authorEmail?: string | null;
   authorName?: string | null;
   createdAt: string;

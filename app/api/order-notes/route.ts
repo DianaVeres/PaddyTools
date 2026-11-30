@@ -36,12 +36,15 @@ export async function DELETE(request: NextRequest) {
     if (!id || !orderNumber)
       return NextResponse.json({ error: 'Falta identificar la nota.' }, { status: 400 });
 
-    const deletableNote = await getDb().select({ id: orderNotes.id }).from(orderNotes).where(and(
+    const deletableNote = await getDb().select({ id: orderNotes.id, pickupSignature: orderNotes.pickupSignature }).from(orderNotes).where(and(
       eq(orderNotes.id, id),
       eq(orderNotes.orderNumber, orderNumber),
     )).limit(1);
     if (!deletableNote.length)
       return NextResponse.json({ error: 'No se ha encontrado la nota de PaddyTools.' }, { status: 404 });
+
+    if (deletableNote[0].pickupSignature)
+      return NextResponse.json({ error: 'La firma forma parte del justificante de recogida.' }, { status: 409 });
 
     await getDb().delete(orderNotes).where(and(
       eq(orderNotes.id, id),

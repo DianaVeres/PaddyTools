@@ -25,6 +25,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
+import { StorePickupDialog } from '@/components/order-preparation/store-pickup-dialog';
 import { CustomerMessageDialog } from '@/components/dashboard/customer-message-dialog';
 import {
   createDeliveryEmailDraft,
@@ -112,6 +113,7 @@ export default function PrepararPedidosPage() {
   const [timerStarted, setTimerStarted] = useState('');
   const [finishing, setFinishing] = useState(false);
   const [finalizedToday, setFinalizedToday] = useState(0);
+  const [pickupOrder, setPickupOrder] = useState<PreparedOrder | null>(null);
   const [preparedToday, setPreparedToday] = useState<PreparedOrder[]>([]);
   const [finishMessage, setFinishMessage] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -910,6 +912,9 @@ export default function PrepararPedidosPage() {
                       ? 'Reabriendo…'
                       : 'Volver a abrir'}
                   </Button>
+                  {order.treatment === 'store-ready' && (
+                    <Button type="button" disabled={reopeningOrderId !== null} onClick={() => setPickupOrder(order)}>Recoger</Button>
+                  )}
                   {canArchivePreparedOrder(order.treatment) && (
                     <Button type="button" variant="outline" disabled={archivingOrderId !== null || reopeningOrderId !== null}
                       onClick={() => void archivePreparedOrder(order)}>
@@ -952,6 +957,11 @@ export default function PrepararPedidosPage() {
           onClose={() => setCameraOpen(false)}
         />
       )}
+      {pickupOrder && <StorePickupDialog order={pickupOrder} onClose={() => setPickupOrder(null)} onSaved={() => {
+        setPreparedToday((current) => current.filter((order) => order.orderId !== pickupOrder.orderId));
+        setFinishMessage(`Recogida del pedido #${pickupOrder.orderNumber} guardada en Notas.`);
+        setPickupOrder(null);
+      }} />}
       <CustomerMessageDialog
         open={Boolean(shippingDraft)}
         draft={shippingDraft}

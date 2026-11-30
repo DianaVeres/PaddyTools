@@ -119,7 +119,7 @@ export async function GET(request: NextRequest) {
         })),
       finalizedToday: completions.filter((row) => row.completionDate === today).length,
       preparedToday: completions
-        .filter((row) => row.completionDate === today && !row.archivedAt)
+        .filter((row) => !row.archivedAt && (row.completionDate === today || row.treatment === 'store-ready'))
         .map((row) => ({ ...row, treatment: preparedTreatment(row) })),
     });
   } catch (error) {
@@ -434,6 +434,8 @@ export async function DELETE(request: NextRequest) {
         { error: 'El pedido ya no está en preparados.' },
         { status: 404 },
       );
+    if (existing[0].treatment === 'store-ready' && existing[0].archivedAt)
+      return NextResponse.json({ error: 'Este pedido ya tiene una recogida firmada.' }, { status: 409 });
     const config = env as unknown as Record<string, string>;
     if (!wooIsConfigured(config))
       return NextResponse.json(

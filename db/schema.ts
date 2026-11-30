@@ -53,6 +53,7 @@ export const orderNotes = sqliteTable(
       .notNull()
       .default('nota'),
     content: text('content').notNull(),
+    pickupSignature: text('pickup_signature'),
     // Estos campos permiten que todos vean quién creó una nota compartida.
     authorEmail: text('author_email'),
     authorName: text('author_name'),
