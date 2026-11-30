@@ -84,13 +84,14 @@ function returnAttendedMeta(order: WooOrder) {
   });
 }
 
-// Solo se consideran nombres de artículos y metadatos identificados como
-// colegio. Incluir talla o color aquí provocaba falsos avisos en PackingList.
+const fetchEditableWooOrder = (orderId: number, config: Record<string, string>) =>
+  wooFetch(`orders/${orderId}?context=edit&_=${Date.now()}`, config);
+
 export async function loadWooReturnDetails(orderId: number, config: Record<string, string>) {
-  const response = await wooFetch(`orders/${orderId}?context=edit&_fields=id,date_created,billing,meta_data&_=${Date.now()}`, config);
+  const response = await fetchEditableWooOrder(orderId, config);
   if (!response.ok) throw new Error(`WooCommerce respondió ${response.status}.`);
   const order = await response.json() as WooOrder;
-  if (order.id !== orderId) throw new Error('No coincide el pedido de WooCommerce.');
+  if (Number(order.id) !== orderId) throw new Error('No coincide el pedido de WooCommerce.');
   return {
     customer: clean(`${order.billing?.first_name ?? ''} ${order.billing?.last_name ?? ''}`),
     date: clean(order.date_created).slice(0, 10),
@@ -98,6 +99,7 @@ export async function loadWooReturnDetails(orderId: number, config: Record<strin
   };
 }
 
+// Solo se consideran nombres y metadatos identificados como colegio.
 export function wooOrderSchoolCandidates(order: WooOrder) {
   const candidates: string[] = [];
   const add = (value: unknown) => {
@@ -153,7 +155,7 @@ export async function loadWooOrderDetail(
   // generar listas con muchas referencias.
   if (options.summaryOnly && !options.exactMatch) return formatWooOrderDetail(order, [], config);
   if (options.summaryOnly) {
-    const response = await wooFetch(`orders/${order.id}?context=edit&_=${Date.now()}`, config);
+    const response = await fetchEditableWooOrder(order.id, config);
     if (!response.ok) throw new Error(`WooCommerce respondió ${response.status}`);
     return formatWooOrderDetail((await response.json()) as WooOrder, [], config);
   }
@@ -161,7 +163,7 @@ export async function loadWooOrderDetail(
   // La colección puede omitir metadatos protegidos. La lectura completa con
   // context=edit mantiene sincronizado el check de devolución atendida.
   const [detailResponse, notesResponse] = await Promise.all([
-    wooFetch(`orders/${order.id}?context=edit&_=${Date.now()}`, config),
+    fetchEditableWooOrder(order.id, config),
     wooFetch(`orders/${order.id}/notes?per_page=100`, config),
   ]);
   if (detailResponse.ok) order = (await detailResponse.json()) as WooOrder;
