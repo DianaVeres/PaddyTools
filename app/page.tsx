@@ -1239,20 +1239,16 @@ export default function Home() {
       <DashboardHeader
         sessionUser={sessionUser}
         onOpenKpis={() => window.location.assign('/kpis')}
-        onOpenOrderPreparation={() =>
-          window.location.assign('/preparar-pedidos')
-        }
         onOpenWooCommerce={() =>
           window.open('/api/woocommerce-admin', '_blank', 'noopener,noreferrer')
         }
-        onOpenHotline={() => window.location.assign('/hotline')}
-        onOpenInventories={() => window.location.assign('/inventarios')}
         onOpenTechnicalSheets={() => window.location.assign('/fichas-tecnicas')}
         onOpenReservations={() => void openReservations()}
         onCreateReservation={() => void openReservation()}
         onLogout={() => void logout()}
       />
       <GlobalSearchPanel
+        sessionUser={sessionUser}
         query={query}
         loading={loading}
         orderMatches={orderSearchMatches}

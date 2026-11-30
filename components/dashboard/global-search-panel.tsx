@@ -3,10 +3,12 @@ import { AlertTriangle, PackageCheck, Search, Shirt, Truck, X } from 'lucide-rea
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDashboardDate as fmt } from '@/components/dashboard/common';
-import type { OrderSearchMatch } from '@/lib/dashboard-types';
+import { DashboardModuleLink, dashboardModuleLinks } from './dashboard-module-links';
+import type { OrderSearchMatch, SessionUser } from '@/lib/dashboard-types';
 import type { IncidentRecord as Incident } from '@/lib/incident-record';
 
 export function GlobalSearchPanel({
+  sessionUser,
   query,
   loading,
   orderMatches,
@@ -20,6 +22,7 @@ export function GlobalSearchPanel({
   onOpenShipping,
   onOpenIncidents,
 }: {
+  sessionUser: SessionUser | null;
   query: string;
   loading: boolean;
   orderMatches: OrderSearchMatch[];
@@ -33,8 +36,9 @@ export function GlobalSearchPanel({
   onOpenShipping: () => void;
   onOpenIncidents: () => void;
 }) {
+  const modules = dashboardModuleLinks(sessionUser);
   return (
-    <section className="search-band">
+    <section className={modules.length ? 'search-band search-band-with-modules' : 'search-band'}>
       <div className="search-wrap">
         <p className="eyebrow">Consulta global</p>
         <h1>¿Qué necesitas localizar?</h1>
@@ -140,6 +144,9 @@ export function GlobalSearchPanel({
           </div>
         )}
       </div>
+      {modules.length > 0 && <nav className="desktop-module-links" aria-label="Módulos de trabajo">
+        {modules.map((module) => <DashboardModuleLink key={module.href} module={module} desktop />)}
+      </nav>}
     </section>
   );
 }

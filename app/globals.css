@@ -2994,6 +2994,54 @@ a {
   }
 }
 
+.desktop-module-links {
+  display: none;
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .topbar .header-module-link {
+    display: none;
+  }
+
+  .search-band-with-modules {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 29vw);
+    align-items: start;
+    column-gap: clamp(24px, 4vw, 80px);
+    padding-left: max(24px, calc((100% - 1280px) / 2));
+    padding-right: clamp(24px, 2vw, 48px);
+  }
+
+  .search-band-with-modules .search-wrap {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .desktop-module-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+    gap: 9px;
+    min-height: 160px;
+  }
+
+  .desktop-module-links .desktop-module-link {
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    padding: 7px 10px;
+    background: #fff;
+    color: #13263f;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .desktop-module-links .desktop-module-link:hover {
+    background: #eaf3f8;
+  }
+}
+
 .topbar .mobile-menu-toggle {
   display: none;
 }

@@ -5,14 +5,12 @@ import {
   ChevronDown,
   ClipboardList,
   LogOut,
-  Mail,
   Menu,
-  PackageCheck,
   ScanBarcode,
-  Undo2,
   ShieldCheck,
   Store,
 } from 'lucide-react';
+import { DashboardModuleLink, dashboardModuleLinks } from './dashboard-module-links';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -37,10 +35,7 @@ function userInitials(user: SessionUser | null) {
 export function DashboardHeader({
   sessionUser,
   onOpenKpis,
-  onOpenOrderPreparation,
   onOpenWooCommerce,
-  onOpenHotline,
-  onOpenInventories,
   onOpenTechnicalSheets,
   onOpenReservations,
   onCreateReservation,
@@ -48,16 +43,14 @@ export function DashboardHeader({
 }: {
   sessionUser: SessionUser | null;
   onOpenKpis: () => void;
-  onOpenOrderPreparation: () => void;
   onOpenWooCommerce: () => void;
-  onOpenHotline: () => void;
-  onOpenInventories: () => void;
   onOpenTechnicalSheets: () => void;
   onOpenReservations: () => void;
   onCreateReservation: () => void;
   onLogout: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const modules = dashboardModuleLinks(sessionUser);
   return (
     <header className="topbar" data-menu-open={menuOpen}>
       <a className="brand" href="#">
@@ -81,18 +74,9 @@ export function DashboardHeader({
         >
           <BarChart3 /> KPIs
         </Button>}
-        {sessionUser?.permissions.includes('pedidos') && <Button
-          className="action-button order-preparation"
-          variant="outline"
-          onClick={onOpenOrderPreparation}
-        >
-          <PackageCheck /> Preparar pedidos
-        </Button>}
-        {sessionUser?.permissions.includes('pedidos') && sessionUser.permissions.includes('detalle') && (
-          <Button className="action-button" variant="outline" render={<a href="/gestionar-devoluciones" />} nativeButton={false}>
-            <Undo2 /> Gestionar devoluciones
-          </Button>
-        )}
+        {modules.filter((module) => module.permissions[0] === 'pedidos').map((module) => (
+          <DashboardModuleLink key={module.href} module={module} />
+        ))}
         {sessionUser?.permissions.includes('woocommerce') && <Button
           className="action-button woocommerce"
           variant="outline"
@@ -100,20 +84,9 @@ export function DashboardHeader({
         >
           <Store /> WooCommerce
         </Button>}
-        {sessionUser?.permissions.includes('hotline') && <Button
-          className="action-button hotline"
-          variant="outline"
-          onClick={onOpenHotline}
-        >
-          <Mail /> Hotline
-        </Button>}
-        {sessionUser?.permissions.includes('inventarios') && <Button
-          className="action-button inventories"
-          variant="outline"
-          onClick={onOpenInventories}
-        >
-          <ScanBarcode /> Inventarios
-        </Button>}
+        {modules.filter((module) => module.permissions[0] !== 'pedidos').map((module) => (
+          <DashboardModuleLink key={module.href} module={module} />
+        ))}
         {sessionUser?.permissions.includes('fichas') && <Button
           className="action-button technical-sheets"
           variant="outline"
