@@ -1,3 +1,4 @@
+import { DashboardReservationsMenu } from './dashboard-reservations-menu';
 import type { FormEvent } from 'react';
 import { AlertTriangle, PackageCheck, Search, Shirt, Truck, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,8 @@ import type { IncidentRecord as Incident } from '@/lib/incident-record';
 
 export function GlobalSearchPanel({
   sessionUser,
+  onOpenReservations,
+  onCreateReservation,
   query,
   loading,
   orderMatches,
@@ -23,6 +26,8 @@ export function GlobalSearchPanel({
   onOpenIncidents,
 }: {
   sessionUser: SessionUser | null;
+  onOpenReservations: () => void;
+  onCreateReservation: () => void;
   query: string;
   loading: boolean;
   orderMatches: OrderSearchMatch[];
@@ -37,8 +42,10 @@ export function GlobalSearchPanel({
   onOpenIncidents: () => void;
 }) {
   const modules = dashboardModuleLinks(sessionUser);
+  const showReservations = sessionUser?.permissions.includes('reservas');
+  const hasDesktopActions = modules.length > 0 || showReservations;
   return (
-    <section className={modules.length ? 'search-band search-band-with-modules' : 'search-band'}>
+    <section className={hasDesktopActions ? 'search-band search-band-with-modules' : 'search-band'}>
       <div className="search-wrap">
         <p className="eyebrow">Consulta global</p>
         <h1>¿Qué necesitas localizar?</h1>
@@ -144,8 +151,9 @@ export function GlobalSearchPanel({
           </div>
         )}
       </div>
-      {modules.length > 0 && <nav className="desktop-module-links" aria-label="Módulos de trabajo">
+      {hasDesktopActions && <nav className="desktop-module-links" aria-label="Módulos de trabajo">
         {modules.map((module) => <DashboardModuleLink key={module.href} module={module} desktop />)}
+        {showReservations && <DashboardReservationsMenu desktop onOpenReservations={onOpenReservations} onCreateReservation={onCreateReservation} />}
       </nav>}
     </section>
   );

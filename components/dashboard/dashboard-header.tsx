@@ -1,23 +1,15 @@
 import { useState } from 'react';
 import {
   BarChart3,
-  CalendarDays,
-  ChevronDown,
   ClipboardList,
   LogOut,
   Menu,
-  ScanBarcode,
   ShieldCheck,
   Store,
 } from 'lucide-react';
 import { DashboardModuleLink, dashboardModuleLinks } from './dashboard-module-links';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DashboardReservationsMenu } from './dashboard-reservations-menu';
 import type { SessionUser } from '@/lib/dashboard-types';
 import { isPermissionsAdmin } from '@/lib/module-permissions';
 
@@ -94,26 +86,9 @@ export function DashboardHeader({
         >
           <ClipboardList /> Fichas técnicas
         </Button>}
-        {sessionUser?.permissions.includes('reservas') && <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button className="action-button reservation" variant="outline" />
-            }
-          >
-            <CalendarDays /> Reservas <ChevronDown />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="reservation-menu">
-            <DropdownMenuItem onClick={onOpenReservations}>
-              <CalendarDays /> Ver reservas
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => window.location.assign('/preparar-reservas')}>
-              <ScanBarcode /> Preparar reservas
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onCreateReservation}>
-              <CalendarDays /> Generar reserva
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>}
+        {sessionUser?.permissions.includes('reservas') && (
+          <DashboardReservationsMenu onOpenReservations={onOpenReservations} onCreateReservation={onCreateReservation} />
+        )}
         {isPermissionsAdmin(sessionUser?.email) && (
           <Button variant="outline" className="action-button" onClick={() => window.location.assign('/tic')}>
             <ShieldCheck /> Permisos

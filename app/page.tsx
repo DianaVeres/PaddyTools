@@ -1248,6 +1248,8 @@ export default function Home() {
         onLogout={() => void logout()}
       />
       <GlobalSearchPanel
+        onOpenReservations={() => void openReservations()}
+        onCreateReservation={() => void openReservation()}
         sessionUser={sessionUser}
         query={query}
         loading={loading}

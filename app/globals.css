@@ -3037,7 +3037,16 @@ a {
     white-space: normal;
   }
 
-  .desktop-module-links .desktop-module-link:hover {
+  .desktop-module-links .desktop-reservations {
+    background: #0e746e;
+    color: #fff;
+  }
+
+  .desktop-module-links .desktop-reservations:hover {
+    background: #0b625e;
+  }
+
+  .desktop-module-links .desktop-module-link:not(.desktop-reservations):hover {
     background: #eaf3f8;
   }
 }

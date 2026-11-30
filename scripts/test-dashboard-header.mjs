@@ -13,6 +13,7 @@ const wooAdminRoute = readFileSync(
   'utf8',
 );
 
+const reservationsMenu = readFileSync(resolve(root, 'components/dashboard/dashboard-reservations-menu.tsx'), 'utf8');
 for (const fragment of [
   'DashboardHeader',
   '/paddy-logo-granate.png',
@@ -26,7 +27,7 @@ for (const fragment of [
   'userInitials(sessionUser)',
   'onLogout',
 ]) {
-  if (!component.includes(fragment))
+  if (!component.includes(fragment) && !reservationsMenu.includes(fragment))
     throw new Error(`La cabecera principal ha perdido: ${fragment}`);
 }
 if (!page.includes('@/components/dashboard/dashboard-header'))
