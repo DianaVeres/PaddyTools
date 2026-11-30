@@ -2993,3 +2993,55 @@ a {
     border-radius: 18px;
   }
 }
+
+.topbar .mobile-menu-toggle {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 0;
+    gap: 6px 8px;
+    padding: 6px 12px;
+  }
+
+  .topbar .brand {
+    min-width: 0;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .topbar .brand-mark {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .topbar .mobile-menu-toggle {
+    display: inline-flex;
+    min-height: 44px;
+  }
+
+  .topbar .kpi-timer-slot,
+  .topbar .top-actions {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0;
+  }
+
+  .topbar .top-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .topbar .top-actions .action-button {
+    white-space: normal;
+    min-height: 44px;
+    height: auto;
+  }
+
+  .topbar[data-menu-open='false'] .kpi-timer-slot,
+  .topbar[data-menu-open='false'] .top-actions {
+    display: none;
+  }
+}

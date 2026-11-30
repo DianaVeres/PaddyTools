@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   BarChart3,
   CalendarDays,
@@ -5,6 +6,7 @@ import {
   ClipboardList,
   LogOut,
   Mail,
+  Menu,
   PackageCheck,
   ScanBarcode,
   Undo2,
@@ -55,8 +57,9 @@ export function DashboardHeader({
   onCreateReservation: () => void;
   onLogout: () => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <header className="topbar">
+    <header className="topbar" data-menu-open={menuOpen}>
       <a className="brand" href="#">
         <img className="brand-mark" src="/paddy-logo-granate.png" alt="Paddy" />
         <span>
@@ -64,8 +67,13 @@ export function DashboardHeader({
           <small>Gestión Paddy</small>
         </span>
       </a>
+      <Button type="button" variant="outline" className="mobile-menu-toggle"
+        aria-expanded={menuOpen} aria-controls="kpi-timer-slot dashboard-top-actions"
+        onClick={() => setMenuOpen((open) => !open)}>
+        <Menu aria-hidden="true" /> {menuOpen ? 'Ocultar' : 'Menú'}
+      </Button>
       <div id="kpi-timer-slot" className="kpi-timer-slot" />
-      <div className="top-actions">
+      <div id="dashboard-top-actions" className="top-actions">
         {sessionUser?.permissions.includes('kpis') && <Button
           className="action-button kpis"
           variant="outline"
