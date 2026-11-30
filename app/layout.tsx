@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import { StoreOperatorSelector } from '@/components/store-operator-selector';
 import { KpiTimer } from '@/components/kpis/kpi-timer';
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
@@ -12,5 +13,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="es"><body className={`${geistSans.variable} ${geistMono.variable}`}>{children}<KpiTimer /></body></html>;
+  return <html lang="es"><body className={`${geistSans.variable} ${geistMono.variable}`}><StoreOperatorSelector />{children}<KpiTimer /></body></html>;
 }

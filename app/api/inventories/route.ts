@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { inventoryCatalog, inventoryItems, inventorySessions } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
+import { sessionActor } from '@/lib/session-operator';
 import { inventoryCodeCandidates, normalizeInventoryCode } from '@/lib/inventory-catalog';
 
 const cleanBarcode = normalizeInventoryCode;
@@ -85,8 +86,8 @@ export async function POST(request: NextRequest) {
       season,
       countDate,
       status: 'draft',
-      createdByEmail: user.email,
-      createdByName: user.displayName,
+      createdByEmail: sessionActor(user).email,
+      createdByName: sessionActor(user).displayName,
       createdAt: now,
       updatedAt: now,
     });
@@ -180,8 +181,8 @@ export async function PATCH(request: NextRequest) {
       .set({
         status: 'exported',
         stmExportedAt: now,
-        stmExportedByEmail: user.email,
-        stmExportedByName: user.displayName,
+        stmExportedByEmail: sessionActor(user).email,
+        stmExportedByName: sessionActor(user).displayName,
         updatedAt: now,
       })
       .where(eq(inventorySessions.id, sessionId));

@@ -90,12 +90,19 @@ export const authUsers = sqliteTable('auth_users', {
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
 
+export const storeOperators = sqliteTable('store_operators', {
+  email: text('email').primaryKey(),
+  displayName: text('display_name').notNull(),
+  nameKey: text('name_key').notNull().unique(),
+});
+
 export const authSessions = sqliteTable(
   'auth_sessions',
   {
     // Una fila representa un navegador que ha iniciado sesión.
     tokenHash: text('token_hash').primaryKey(),
     userEmail: text('user_email').notNull(),
+    operatorEmail: text('operator_email'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
   },

@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { STORE_SESSION_EMAIL, type SessionOperator } from './session-operator';
 import { parsePermissions, type AppPermission } from './module-permissions';
 export { APP_PERMISSIONS, parsePermissions, serializePermissions, type AppPermission } from './module-permissions';
 
@@ -15,7 +16,7 @@ export { APP_PERMISSIONS, parsePermissions, serializePermissions, type AppPermis
 export const SESSION_COOKIE = 'paddy_session';
 const SESSION_DAYS = 7;
 
-export type AuthUser = { email: string; displayName: string; permissions: AppPermission[] };
+export type AuthUser = { email: string; displayName: string; permissions: AppPermission[]; operator?: SessionOperator };
 
 type UserRow = {
   email: string;
@@ -145,11 +146,44 @@ export async function getSessionUser(request: Request): Promise<AuthUser | null>
   const token = cookieValue(request, SESSION_COOKIE);
   if (!token) return null;
   const row = await database().prepare(
-    `SELECT u.email, u.display_name, u.permissions
+    `SELECT u.email, u.display_name, u.permissions, o.email AS operator_email,
+       o.display_name AS operator_name
      FROM auth_sessions s JOIN auth_users u ON u.email = s.user_email
+     LEFT JOIN store_operators o ON o.email = s.operator_email
      WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1 LIMIT 1`,
-  ).bind(await sha256(token), Date.now()).first<{ email: string; display_name: string; permissions: string }>();
-  return row ? { email: row.email, displayName: row.display_name, permissions: parsePermissions(row.permissions, row.email) } : null;
+  ).bind(await sha256(token), Date.now()).first<{
+    email: string; display_name: string; permissions: string;
+    operator_email: string | null; operator_name: string | null;
+  }>();
+  if (!row) return null;
+  const user: AuthUser = { email: row.email, displayName: row.display_name, permissions: parsePermissions(row.permissions, row.email) };
+  if (user.email === STORE_SESSION_EMAIL && row.operator_email && row.operator_name)
+    user.operator = { email: row.operator_email, displayName: row.operator_name };
+  return user;
+}
+
+export async function listStoreOperators(): Promise<SessionOperator[]> {
+  const { results } = await database().prepare(
+    'SELECT email, display_name FROM store_operators ORDER BY display_name COLLATE NOCASE, email',
+  ).all<{ email: string; display_name: string }>();
+  return results.map((row) => ({ email: row.email, displayName: row.display_name }));
+}
+
+export async function createStoreOperator(displayName: string, nameKey: string) {
+  const email = `tienda+${crypto.randomUUID()}@paddy.es`;
+  const { meta } = await database().prepare(
+    'INSERT INTO store_operators (email, display_name, name_key) VALUES (?, ?, ?) ON CONFLICT(name_key) DO NOTHING',
+  ).bind(email, displayName, nameKey).run();
+  return meta.changes === 1 ? { email, displayName } : null;
+}
+
+export async function setStoreOperator(request: Request, email: string | null) {
+  const token = cookieValue(request, SESSION_COOKIE);
+  if (!token) return false;
+  const result = await database().prepare(
+    'UPDATE auth_sessions SET operator_email = ? WHERE token_hash = ? AND user_email = ? AND expires_at > ?',
+  ).bind(email, await sha256(token), STORE_SESSION_EMAIL, Date.now()).run();
+  return result.meta.changes === 1;
 }
 
 export async function deleteSession(request: Request) {

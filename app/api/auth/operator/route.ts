@@ -1,0 +1,26 @@
+import { NextResponse } from 'next/server';
+import { getSessionUser, listStoreOperators, setStoreOperator } from '@/lib/auth';
+import { STORE_SESSION_EMAIL } from '@/lib/session-operator';
+
+export async function GET(request: Request) {
+  const user = await getSessionUser(request);
+  if (user?.email !== STORE_SESSION_EMAIL)
+    return NextResponse.json({ error: 'Disponible para la sesión de Tienda.' }, { status: user ? 403 : 401 });
+  return NextResponse.json({ operators: await listStoreOperators(), operator: user.operator ?? null });
+}
+
+export async function PUT(request: Request) {
+  const user = await getSessionUser(request);
+  if (user?.email !== STORE_SESSION_EMAIL)
+    return NextResponse.json({ error: 'Disponible para la sesión de Tienda.' }, { status: user ? 403 : 401 });
+  const body = await request.json().catch(() => null) as { email?: unknown } | null;
+  if (typeof body?.email !== 'string')
+    return NextResponse.json({ error: 'Selecciona un usuario.' }, { status: 400 });
+  const email = body.email.trim().toLowerCase();
+  const operator = email ? (await listStoreOperators()).find((item) => item.email === email) : null;
+  if (email && !operator)
+    return NextResponse.json({ error: 'Selecciona una persona dada de alta en Tienda.' }, { status: 400 });
+  if (!await setStoreOperator(request, operator?.email ?? null))
+    return NextResponse.json({ error: 'Vuelve a iniciar sesión en Tienda.' }, { status: 401 });
+  return NextResponse.json({ operator: operator ?? null });
+}

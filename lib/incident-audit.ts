@@ -31,11 +31,12 @@ export function appendIncidentAudit(
   at = new Date().toISOString(),
 ) {
   const entries = readIncidentAudit(current);
+  const operator = actor?.operator ?? actor;
   entries.push({
     action,
     at,
-    userEmail: actor?.email || '',
-    userName: actor?.displayName || actor?.email || 'Usuario no identificado',
+    userEmail: operator?.email || '',
+    userName: operator?.displayName || operator?.email || 'Usuario no identificado',
   });
   return JSON.stringify(entries);
 }

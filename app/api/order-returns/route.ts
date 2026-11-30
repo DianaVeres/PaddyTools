@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/db';
 import { orderNotes, orderReturns } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
+import { sessionActor } from '@/lib/session-operator';
 import { findIncidents } from '@/lib/incident-query';
 import { prepareIncidentWrite } from '@/lib/incident-write';
 import { incidentStatusUpdate } from '@/lib/incident-actions';
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest) {
     const note = db.insert(orderNotes).values({
       id, orderNumber: normalizeOrderNoteReference(detail.number), kind: 'nota',
       content: returnReceivedNote(kind, item.name, item.size, now, units),
-      authorEmail: user.email, authorName: user.displayName, createdAt: now,
+      authorEmail: sessionActor(user).email, authorName: sessionActor(user).displayName, createdAt: now,
     });
 
     if (kind === 'return') {

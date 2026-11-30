@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { kpiWorkLogs } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
+import { sessionActor } from '@/lib/session-operator';
 import { canDeleteIncidents, canManageMaintenance } from '@/lib/permissions';
 import { validateKpiWorkLog } from '@/lib/kpi-work-log';
 
@@ -45,8 +46,8 @@ export async function POST(request: NextRequest) {
     const log = {
       id: `KPI-${crypto.randomUUID()}`,
       ...data,
-      workerEmail: user.email,
-      workerName: user.displayName,
+      workerEmail: sessionActor(user).email,
+      workerName: sessionActor(user).displayName,
       createdAt: new Date(),
     };
     await getDb().insert(kpiWorkLogs).values(log);
@@ -89,7 +90,7 @@ export async function DELETE(request: NextRequest) {
       { error: 'No se encontró el registro.' },
       { status: 404 },
     );
-  if (existing.workerEmail !== user.email && !canDeleteIncidents(user))
+  if (existing.workerEmail !== sessionActor(user).email && !canDeleteIncidents(user))
     return NextResponse.json(
       { error: 'No tienes permiso para eliminar el registro de otra persona.' },
       { status: 403 },

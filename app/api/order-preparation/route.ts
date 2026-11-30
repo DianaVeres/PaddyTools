@@ -4,6 +4,7 @@ import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { inventoryCatalog, orderPreparationCompletions } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
+import { sessionActor } from '@/lib/session-operator';
 import { buildReservationNote, buildShippingNote } from '@/lib/delivery-message';
 import {
   barcodesForPreparationItem,
@@ -233,8 +234,8 @@ export async function POST(request: NextRequest) {
       customerPhone: order.phone,
       units: Math.max(0, Number(body.units) || 0),
       products: Math.max(0, Number(body.products) || 0),
-      completedByEmail: user.email,
-      completedByName: user.displayName,
+      completedByEmail: sessionActor(user).email,
+      completedByName: sessionActor(user).displayName,
       shippingMethod: order.shippingMethod,
       hasReservation,
       treatment: route.treatment,

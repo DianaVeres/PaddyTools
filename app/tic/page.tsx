@@ -1,5 +1,7 @@
 'use client';
 
+import { StoreOperatorsAdmin } from '@/components/store-operators-admin';
+
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Check, Clipboard, KeyRound, Plus, RefreshCw, Save, ShieldCheck, UserRoundCheck, UserRoundX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -83,6 +85,8 @@ export default function TicPage() {
         <Button disabled={saving === 'new'}><UserRoundCheck /> {saving === 'new' ? 'Creando…' : 'Crear usuario'}</Button>
       </form>
     </section>
+
+    <StoreOperatorsAdmin />
 
     <section className="users-section"><div className="section-title"><KeyRound /><div><h2>Usuarios</h2><p>{users.length} cuentas registradas</p></div></div>
       {loading ? <div className="tic-empty">Cargando usuarios…</div> : <div className="user-list">{users.map((user) => <article className={`tic-card user-card ${user.active ? '' : 'inactive'}`} key={user.email}>

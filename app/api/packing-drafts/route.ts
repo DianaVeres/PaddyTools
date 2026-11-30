@@ -3,6 +3,7 @@ import { desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { packingListDrafts } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
+import { sessionActor } from '@/lib/session-operator';
 
 type DraftInput = {
   id?: string;
@@ -59,8 +60,8 @@ export async function POST(request: NextRequest) {
     .values({
       id,
       ...input,
-      createdByEmail: user.email,
-      createdByName: user.displayName,
+      createdByEmail: sessionActor(user).email,
+      createdByName: sessionActor(user).displayName,
       createdAt: now,
       updatedAt: now,
     })
@@ -68,8 +69,8 @@ export async function POST(request: NextRequest) {
       target: packingListDrafts.id,
       set: {
         ...input,
-        createdByEmail: user.email,
-        createdByName: user.displayName,
+        createdByEmail: sessionActor(user).email,
+        createdByName: sessionActor(user).displayName,
         updatedAt: now,
       },
     });

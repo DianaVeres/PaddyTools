@@ -4,6 +4,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { orderNotes } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
+import { sessionActor } from '@/lib/session-operator';
 import {
   normalizeOrderNoteContent,
   normalizeOrderNoteKind,
@@ -71,8 +72,8 @@ export async function POST(request: NextRequest) {
       orderNumber,
       kind,
       content,
-      authorEmail: importing ? null : sessionUser.email,
-      authorName: importing ? null : sessionUser.displayName,
+      authorEmail: importing ? null : sessionActor(sessionUser).email,
+      authorName: importing ? null : sessionActor(sessionUser).displayName,
       createdAt: importing ? new Date(Number(body.createdAt)) : new Date(),
     } as const;
     if (!note.id || Number.isNaN(note.createdAt.getTime())) {

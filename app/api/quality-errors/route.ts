@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { authUsers, kpiWorkLogs, qualityErrors } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
+import { sessionActor } from '@/lib/session-operator';
 import { canDeleteIncidents } from '@/lib/permissions';
 import {
   calculateQualitySnapshot,
@@ -95,8 +96,8 @@ export async function POST(request: NextRequest) {
       ...input,
       responsibleEmail: responsible.email,
       responsibleName: responsible.displayName,
-      reporterEmail: reporter.email,
-      reporterName: reporter.displayName,
+      reporterEmail: sessionActor(reporter).email,
+      reporterName: sessionActor(reporter).displayName,
       createdAt: now,
       updatedAt: now,
     };
@@ -156,7 +157,7 @@ export async function DELETE(request: NextRequest) {
       { error: 'No se encontró el error.' },
       { status: 404 },
     );
-  if (existing.reporterEmail !== user.email && !canDeleteIncidents(user))
+  if (existing.reporterEmail !== sessionActor(user).email && !canDeleteIncidents(user))
     return NextResponse.json(
       { error: 'No tienes permiso para eliminar este registro.' },
       { status: 403 },
