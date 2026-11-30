@@ -68,4 +68,10 @@ const items = [{ sku: '3/9508/AZUL/8', size: '8', quantity: 2 }];
 assert.equal(isTotalPreparationReservation(items, [{ code: '9508', size: 'T.8', quantity: 1 }]), false);
 assert.equal(isTotalPreparationReservation(items, [{ code: '9508', size: 'T.8', quantity: 2 }]), true);
 assert.throws(() => isTotalPreparationReservation(items, [{ code: '9508', size: 'T.10', quantity: 2 }]));
+for (const method of ['Envío gratuito Valencia y Comunidad Valenciana', 'vía Envío gratuito a Valencia y Comunidad Valenciana']) {
+  assert.equal(preparationRoute(method, false).treatment, 'manual-home-delivery');
+  assert.equal(preparationRoute(method, true).treatment, 'manual-home-reservation');
+  assert.equal(preparationRoute(method, true, true).targetStatusName, 'Reserva Total');
+  assert.equal(preparedTreatment({ shippingMethod: method, hasReservation: false, treatment: 'manual-review' }), 'manual-home-delivery');
+}
 console.log('Enrutado de pedidos preparados verificado.');
