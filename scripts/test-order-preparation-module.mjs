@@ -24,16 +24,18 @@ const reservationMessageMigration = read(
 const messageDialog = read('components/dashboard/customer-message-dialog.tsx');
 
 assert.ok(
-  header.includes('Preparar pedidos'),
+  header.includes('<DashboardModuleLink') &&
+    read('components/dashboard/dashboard-module-links.tsx').includes("href: '/preparar-pedidos'"),
   'falta el acceso a Preparar pedidos',
 );
 assert.ok(
-  header.indexOf('Preparar pedidos') > header.indexOf('KPIs'),
-  'Preparar pedidos debe estar junto a KPIs',
+  header.indexOf('<DashboardModuleLink') > header.indexOf('<BarChart3 /> KPIs'),
+  'Preparar pedidos debe seguir junto a KPIs en el menú móvil',
 );
 assert.ok(
-  home.includes("window.location.assign('/preparar-pedidos')"),
-  'la portada no abre el módulo',
+  home.includes('<GlobalSearchPanel') &&
+    read('components/dashboard/global-search-panel.tsx').includes('<DashboardModuleLink'),
+  'la portada no muestra el acceso de ordenador',
 );
 assert.ok(
   page.includes('Filtra o escanea el número del pedido'),
