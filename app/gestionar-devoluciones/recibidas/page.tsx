@@ -102,8 +102,8 @@ export default function ReceivedReturnsPage() {
           <select className="h-8 rounded-lg border bg-white px-2 font-normal" value={draft.status}
             onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
             <option value="">Todas</option>
-            <option value="ok">OK · Atendida</option>
-            <option value="ko">KO · Pendiente</option>
+            <option value="ok">Atendida</option>
+            <option value="ko">Pendiente</option>
           </select>
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">Pedido o nombre
