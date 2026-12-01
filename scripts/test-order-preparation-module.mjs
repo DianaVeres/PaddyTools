@@ -185,7 +185,7 @@ assert.ok(
 );
 assert.ok(
   route.includes('orderPreparationCompletions') &&
-    route.includes('!completedIds.has(order.id)'),
+    route.includes('!completionsById.has(order.id)'),
   'los pedidos finalizados deben quedar fuera de pendientes',
 );
 assert.ok(

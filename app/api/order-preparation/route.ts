@@ -10,8 +10,8 @@ import {
   barcodesForPreparationItem,
   preparationSkuParts,
 } from '@/lib/order-preparation-catalog';
-import { loadAcceptedPaymentOrders } from '@/lib/woo-order-preparation';
-import { loadPreparationOrder } from '@/lib/woo-order-preparation';
+import { loadAcceptedPaymentOrders, loadPreparationOrder, loadPreparationStatuses, loadStorePickupOrders } from '@/lib/woo-order-preparation';
+import { externalPickupVersion } from '@/lib/store-pickup';
 import { isDeliveredReservation } from '@/lib/reservation-preparation';
 import { lookupMondayRecords } from '@/lib/monday-lookup';
 import { acceptedPaymentStatusSlug } from '@/lib/woo-initial-status-count';
@@ -77,7 +77,10 @@ export async function GET(request: NextRequest) {
       { status: 503 },
     );
   try {
-    const result = await loadAcceptedPaymentOrders(config);
+    const statuses = await loadPreparationStatuses(config);
+    const [result, storeOrders] = await Promise.all([
+      loadAcceptedPaymentOrders(config, statuses), loadStorePickupOrders(config, statuses),
+    ]);
     const articles = [
       ...new Set(
         result.orders.flatMap((order) =>
@@ -102,14 +105,15 @@ export async function GET(request: NextRequest) {
       .select()
       .from(orderPreparationCompletions)
       .orderBy(desc(orderPreparationCompletions.completedAt));
-    const completedIds = new Set(completions.map((row) => row.orderId));
+    const completionsById = new Map(completions.map((row) => [row.orderId, row]));
+    const storeOrderIds = new Set(storeOrders.map((order) => order.id));
     const today = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Europe/Madrid',
     }).format(new Date());
     return NextResponse.json({
       ...result,
       orders: result.orders
-        .filter((order) => !completedIds.has(order.id))
+        .filter((order) => !completionsById.has(order.id))
         .map((order) => ({
           ...order,
           items: order.items.map((item) => ({
@@ -118,9 +122,25 @@ export async function GET(request: NextRequest) {
           })),
         })),
       finalizedToday: completions.filter((row) => row.completionDate === today).length,
-      preparedToday: completions
-        .filter((row) => !row.archivedAt && (row.completionDate === today || row.treatment === 'store-ready'))
-        .map((row) => ({ ...row, treatment: preparedTreatment(row) })),
+      preparedToday: [
+        ...completions
+          .filter((row) => !row.archivedAt && row.completionDate === today &&
+            row.treatment !== 'store-ready' && !storeOrderIds.has(row.orderId))
+          .map((row) => ({ ...row, treatment: preparedTreatment(row) })),
+        ...storeOrders.map((order) => {
+          const completion = completionsById.get(order.id);
+          return {
+            orderId: order.id, orderNumber: order.number, customerName: order.customer,
+            customerEmail: order.customerEmail, customerPhone: order.phone,
+            units: order.items.reduce((sum, item) => sum + item.quantity, 0), products: order.items.length,
+            completedByName: completion?.completedByName ?? '', shippingMethod: order.shippingMethod,
+            completedAt: completion?.completedAt ?? externalPickupVersion(order.dateCreated),
+            hasReservation: completion?.hasReservation ?? false, treatment: 'store-ready', wooStatus: order.status,
+            carrier: '', trackingNumber: '', reservationSummary: completion?.reservationSummary ?? '',
+            canReopen: Boolean(completion && !completion.archivedAt),
+          };
+        }),
+      ],
     });
   } catch (error) {
     return NextResponse.json(

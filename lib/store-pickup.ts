@@ -1,3 +1,5 @@
+export const externalPickupVersion = (createdAt: string) => new Date(Date.parse(createdAt) || 0);
+
 export const SIGNATURE_WIDTH = 600;
 export const SIGNATURE_HEIGHT = 220;
 export const MAX_SIGNATURE_POINTS = 5000;

@@ -1,4 +1,4 @@
-import { preparationRoute } from './order-preparation-routing';
+import { preparationRoute, wooStatusSlugByName } from './order-preparation-routing';
 import { acceptedPaymentStatusSlug } from './woo-initial-status-count';
 import { wooFetch, wooResponseJson } from './woocommerce';
 
@@ -18,6 +18,7 @@ type WooPreparationLine = {
 type WooPreparationOrder = {
   id: number;
   number?: string;
+  status?: string;
   date_created?: string;
   total?: string;
   currency_symbol?: string;
@@ -73,6 +74,7 @@ function formatOrder(order: WooPreparationOrder) {
   return {
     id: order.id,
     number: clean(order.number),
+    status: clean(order.status).replace(/^wc-/, ''),
     customer: clean(
       `${order.billing?.first_name || ''} ${order.billing?.last_name || ''}`,
     ),
@@ -112,16 +114,26 @@ export async function loadPreparationOrder(
   return formatOrder(order);
 }
 
-export async function loadAcceptedPaymentOrders(
-  config: Record<string, string>,
-) {
+export async function loadPreparationStatuses(config: Record<string, string>) {
   const totalsResponse = await wooFetch('reports/orders/totals', config);
   if (!totalsResponse.ok)
     throw new Error(
-      `No se pudo identificar Pago aceptado (${totalsResponse.status}).`,
+      `No se pudieron consultar los estados de WooCommerce (${totalsResponse.status}).`,
     );
-  const statuses = await wooResponseJson<WooStatus[]>(totalsResponse);
-  const status = acceptedPaymentStatusSlug(statuses);
+  return wooResponseJson<WooStatus[]>(totalsResponse);
+}
+
+export async function loadAcceptedPaymentOrders(config: Record<string, string>, statuses?: WooStatus[]) {
+  return loadOrdersWithPreparationStatus(acceptedPaymentStatusSlug(statuses ?? await loadPreparationStatuses(config)), config);
+}
+
+export async function loadStorePickupOrders(config: Record<string, string>, statuses: WooStatus[]) {
+  const status = wooStatusSlugByName(statuses, 'Disponible para recogida en tienda');
+  if (!status) throw new Error('No se encontró el estado Disponible en tienda en WooCommerce.');
+  return (await loadOrdersWithPreparationStatus(status, config)).orders;
+}
+
+async function loadOrdersWithPreparationStatus(status: string, config: Record<string, string>) {
   const path = `orders?status=${encodeURIComponent(status)}&per_page=100&orderby=date&order=asc`;
   const firstResponse = await wooFetch(`${path}&page=1`, config);
   if (!firstResponse.ok)

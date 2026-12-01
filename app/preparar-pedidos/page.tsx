@@ -89,6 +89,7 @@ type PreparedOrder = {
   carrier: string;
   trackingNumber: string;
   reservationSummary: string;
+  canReopen?: boolean;
 };
 
 async function responseJson<T>(response: Response) {
@@ -900,7 +901,7 @@ export default function PrepararPedidosPage() {
                       Gestionar envío y reserva
                     </Button>
                   )}
-                  <Button
+                  {order.canReopen !== false && <Button
                     type="button"
                     variant="outline"
                     className="reopen-prepared-button"
@@ -911,7 +912,7 @@ export default function PrepararPedidosPage() {
                     {reopeningOrderId === order.orderId
                       ? 'Reabriendo…'
                       : 'Volver a abrir'}
-                  </Button>
+                  </Button>}
                   {order.treatment === 'store-ready' && (
                     <Button type="button" disabled={reopeningOrderId !== null} onClick={() => setPickupOrder(order)}>Recoger</Button>
                   )}

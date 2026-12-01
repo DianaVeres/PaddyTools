@@ -130,7 +130,9 @@ export function wooStatusSlugByName(
   statusName: string,
 ) {
   const wanted = folded(statusName);
-  const aliases = wanted === 'disponible para recogida en tienda' ? [wanted, 'disponible en tienda'] : [wanted];
+  const aliases = wanted === 'disponible para recogida en tienda'
+    ? [wanted, 'disponible en tienda']
+    : wanted === 'pedido entregado' ? [wanted, 'entregado'] : [wanted];
   const found = statuses.find(
     (status) =>
       aliases.includes(folded(status.name)) ||
