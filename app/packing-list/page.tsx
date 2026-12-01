@@ -213,6 +213,7 @@ export default function Home() {
   const [drafts, setDrafts] = useState<PackingDraft[]>([]);
   const [draftSelectionId, setDraftSelectionId] = useState('');
   const [activeDraftId, setActiveDraftId] = useState('');
+  const [editingDraftBoxes, setEditingDraftBoxes] = useState(false);
   const [reviewed, setReviewed] = useState<string[]>([]);
   const [reviewCode, setReviewCode] = useState('');
   const [reviewFeedback, setReviewFeedback] = useState<{ text: string; error: boolean } | null>(null);
@@ -303,6 +304,7 @@ export default function Home() {
     setOrderMonth(draft.orderMonth);
     setBoxes(draft.boxes);
     setActiveDraftId(draft.id);
+    setEditingDraftBoxes(false);
     setReviewed([]);
     setReviewCode('');
     setReviewFeedback(null);
@@ -1465,7 +1467,26 @@ export default function Home() {
                 </Button>
                 <small>Ejemplo: “Caja uno, PA 46904, reserva 1234”.</small>
               </div>
-              <Textarea
+              {activeDraftId && <Button type="button" variant="outline" className="mb-2 w-fit" onClick={() => {
+                setEditingDraftBoxes(!editingDraftBoxes);
+                requestAnimationFrame(() => (editingDraftBoxes ? reviewInput : boxesRef).current?.focus());
+              }}>{editingDraftBoxes ? 'Volver al repaso' : 'Editar cajas y referencias'}</Button>}
+              {activeDraftId && !editingDraftBoxes ? (
+                <div className="min-h-36 whitespace-pre-wrap break-words rounded-lg border bg-white p-3 font-mono text-sm">
+                  {boxes.split('\n').map((line, index) => {
+                    const separator = line.indexOf(':') + 1;
+                    return <div key={index}>
+                      {line.slice(0, separator)}
+                      {line.slice(separator).split(/(,)/).map((part, partIndex) => {
+                        const reference = packingReferenceFromQr(part);
+                        return reference && reviewed.includes(reference)
+                          ? <span key={partIndex} className="font-bold text-green-700" aria-label={reference + ', comprobado'}>{part}</span>
+                          : <span key={partIndex}>{part}</span>;
+                      })}
+                    </div>;
+                  })}
+                </div>
+              ) : <Textarea
                 ref={boxesRef}
                 rows={9}
                 value={boxes}
@@ -1485,7 +1506,7 @@ export default function Home() {
                 placeholder={
                   'CAJA 1: PA46904, R1234, IN5678\nCAJA 2 RESERVAS: R46884, R46883'
                 }
-              />
+              />}
             </label>
             {activeDraftId && <section className="grid gap-2 rounded-lg border p-3" aria-label="Comprobar referencias del borrador">
               <label className="grid gap-1">
@@ -1498,15 +1519,6 @@ export default function Home() {
               </label>
               <Button type="button" variant="outline" className="w-fit" disabled={!reviewCode.trim()} onClick={reviewFromReader}>Comprobar código</Button>
               {reviewFeedback && <p role="status" className={reviewFeedback.error ? 'text-red-700' : 'text-green-700'}>{reviewFeedback.text}</p>}
-              <div className="flex flex-wrap gap-2">
-                {[...new Set(parsePackingBoxes(boxes).map((item) => item.orderNumber))].map((reference) => {
-                  const verified = reviewed.includes(reference);
-                  return <span key={reference} className={verified ? 'rounded bg-green-50 px-2 py-1 font-bold text-green-800' : 'rounded bg-slate-100 px-2 py-1'}
-                    aria-label={reference + (verified ? ', comprobado' : ', pendiente de comprobar')}>
-                    {verified && '✓ '}{reference}
-                  </span>;
-                })}
-              </div>
             </section>}
             <div className="example">
               <b>Ejemplo</b>
