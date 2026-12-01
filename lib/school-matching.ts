@@ -38,6 +38,10 @@ const words = (value: string, minimumLength = 1) =>
     );
 
 const schoolFolderWords = (value: string) => words(value);
+export const packingSchoolKey = (value: string) => {
+  const key = schoolFolderWords(value).join('-');
+  return key === 'british-canada' || key === 'british-college-canada' ? 'bclc' : key;
+};
 const schoolWords = (value: string) => words(value, 3);
 
 export const sameSchoolFolder = (left: string, right: string) => {

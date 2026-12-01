@@ -29,6 +29,7 @@ export default function PrepareIncidentsPage() {
   const [counts, setCounts] = useState<Record<number, number>>({});
   const [barcode, setBarcode] = useState('');
   const [carrier, setCarrier] = useState<'viaxpress' | 'dhl'>('viaxpress');
+  const [destination, setDestination] = useState('');
   const [tracking, setTracking] = useState('');
   const [showNotice, setShowNotice] = useState(false);
   const [camera, setCamera] = useState<'incident' | 'product' | 'shipment' | null>(null);
@@ -81,6 +82,7 @@ export default function PrepareIncidentsPage() {
     setChecked([]);
     setCounts({});
     setTracking('');
+    setDestination('');
     setBarcode('');
     setShowNotice(false);
     setNotice('');
@@ -135,15 +137,15 @@ export default function PrepareIncidentsPage() {
   }
 
   async function finish() {
-    if (!selected || busy || !allChecked) return;
+    if (!selected || busy || !allChecked || !destination) return;
     if (!window.confirm(`¿Confirmas que se ha enviado la incidencia ${selected.orderNumber}?`)) return;
     setBusy(true);
     setNotice('');
     try {
       const response = await fetch('/api/incident-preparation', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: selected.id, items }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: selected.id, items, destination }),
       });
-      const data = await response.json() as { error?: string };
+      const data = await response.json() as { error?: string; draftWarning?: string };
       if (!response.ok) throw new Error(data.error);
       setRows((current) => current.filter((row) => row.id !== selected.id));
       setSelected(null);
@@ -156,7 +158,7 @@ export default function PrepareIncidentsPage() {
         cancelAutomaticWork(timerKey);
         timingWarning = ' No se pudo registrar la medición en KPIs.';
       }
-      setNotice(`Incidencia ${selected.orderNumber} marcada como enviada.` + timingWarning);
+      setNotice(`Incidencia ${selected.orderNumber} marcada como enviada.` + timingWarning + (data.draftWarning || ''));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo confirmar el envío.');
     } finally { setBusy(false); }
@@ -270,7 +272,14 @@ export default function PrepareIncidentsPage() {
           {whatsapp && <a className="underline" href={whatsapp} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
           {message && !mail && !whatsapp && <p>Esta incidencia no tiene un contacto válido para el aviso.</p>}
         </div>}
-        <Button type="button" disabled={busy || !allChecked} onClick={() => void finish()}>Confirmar envío</Button>
+        <label className="grid gap-1">Destino del envío
+          <select className="rounded border p-2" value={destination} disabled={busy} onChange={(event) => setDestination(event.target.value)}>
+            <option value="">Selecciona el destino</option>
+            {(selected.shipmentSchool || selected.school) && <option value="school">Colegio · {selected.shipmentSchool || selected.school}</option>}
+            <option value="other">Domicilio u otro destino</option>
+          </select>
+        </label>
+        <Button type="button" disabled={busy || !allChecked || !destination} onClick={() => void finish()}>Confirmar envío</Button>
       </section>}
       <section className="grid gap-2">
         <h2 className="font-bold">Pendientes de envío ({matches.length})</h2>

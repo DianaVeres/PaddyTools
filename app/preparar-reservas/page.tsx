@@ -119,7 +119,7 @@ export default function PrepareReservationsPage() {
         body: JSON.stringify({ reference, ids: selection }),
       });
       const data = await response.json() as {
-        error?: string; updatedIds: string[]; failedIds: string[]; status: string;
+        error?: string; updatedIds: string[]; failedIds: string[]; draftFailures?: string[]; status: string;
       };
       if (!response.ok) throw new Error(data.error || 'No se pudo actualizar Monday.');
       setRows((current) => current.map((row) =>
@@ -143,7 +143,7 @@ export default function PrepareReservationsPage() {
       }
       setNotice((data.failedIds.length
         ? `Actualizadas en Monday: ${data.updatedIds.length}. Pendientes de reintentar: ${data.failedIds.length}.`
-        : `Prendas actualizadas en Monday: ${data.updatedIds.length}.`) + timingWarning);
+        : `Prendas actualizadas en Monday: ${data.updatedIds.length}.`) + timingWarning + (data.draftFailures?.length ? ' No se pudo actualizar algún borrador de PackingList.' : ''));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo preparar la reserva.');
     } finally {

@@ -212,24 +212,27 @@ export default function Home() {
   const [drafts, setDrafts] = useState<PackingDraft[]>([]);
   const [draftSelectionId, setDraftSelectionId] = useState('');
   const [activeDraftId, setActiveDraftId] = useState('');
+  const [activeDraftVersion, setActiveDraftVersion] = useState('');
 
   useEffect(() => {
     const timer = readAutomaticWork('packing-list-create');
     if (timer) setPackingTimerStarted(timer.startedIso);
   }, []);
 
-  async function loadDrafts() {
+  async function loadDrafts(sync = false) {
     try {
-      const response = await fetch('/api/packing-drafts', {
+      const response = await fetch(sync ? '/api/packing-drafts?sync=1' : '/api/packing-drafts', {
         cache: 'no-store',
       });
       const data = await readResponseJson<{
         drafts?: PackingDraft[];
+        syncWarning?: string;
         error?: string;
       }>(response);
       if (!response.ok)
         throw new Error(data.error || 'No se pudieron cargar los borradores.');
       setDrafts(data.drafts || []);
+      if (data.syncWarning) setMessage(data.syncWarning);
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -240,7 +243,7 @@ export default function Home() {
   }
 
   useEffect(() => {
-    void loadDrafts();
+    void loadDrafts(true);
   }, []);
 
   async function saveDraft() {
@@ -252,6 +255,7 @@ export default function Home() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           id: activeDraftId || undefined,
+          updatedAt: activeDraftVersion || undefined,
           school,
           shippingDate,
           orderYear,
@@ -259,12 +263,13 @@ export default function Home() {
           boxes,
         }),
       });
-      const data = await readResponseJson<{ id?: string; error?: string }>(
+      const data = await readResponseJson<{ id?: string; updatedAt?: string; error?: string }>(
         response,
       );
       if (!response.ok || !data.id)
         throw new Error(data.error || 'No se pudo guardar el borrador.');
       setActiveDraftId(data.id);
+      setActiveDraftVersion(data.updatedAt || '');
       setDraftSelectionId(data.id);
       await loadDrafts();
       setMessage(
@@ -293,6 +298,7 @@ export default function Home() {
     setOrderMonth(draft.orderMonth);
     setBoxes(draft.boxes);
     setActiveDraftId(draft.id);
+    setActiveDraftVersion(draft.updatedAt);
     setMessage(
       `Borrador de ${draft.school || 'PackingList sin colegio'} recuperado.`,
     );
@@ -300,8 +306,9 @@ export default function Home() {
 
   async function deleteDraft(id: string, showMessage = true) {
     if (!id) return;
+    const updatedAt = activeDraftId === id ? activeDraftVersion : drafts.find((item) => item.id === id)?.updatedAt || '';
     const response = await fetch(
-      `/api/packing-drafts?id=${encodeURIComponent(id)}`,
+      `/api/packing-drafts?${new URLSearchParams({ id, updatedAt })}`,
       { method: 'DELETE' },
     );
     const data = await readResponseJson<{ error?: string }>(response);
@@ -771,9 +778,10 @@ export default function Home() {
                 );
                 const result = await readResponseJson<{
                   found?: boolean;
-                  incident?: { school?: string; pickupSchoolName?: string };
+                  incident?: { school?: string; shipmentSchool?: string; pickupSchoolName?: string };
                 }>(lookup);
                 const incidentSchool =
+                  result.incident?.shipmentSchool ||
                   result.incident?.school ||
                   result.incident?.pickupSchoolName ||
                   '';
@@ -975,6 +983,7 @@ export default function Home() {
           customerPhone?: string;
           incidentDate?: string;
           school?: string;
+          shipmentSchool?: string;
           pickupSchoolName?: string;
         };
         error?: string;
@@ -984,7 +993,7 @@ export default function Home() {
           `${reference}: ${data.error || 'incidencia no encontrada'}`,
         );
       const incidentSchool =
-        data.incident.school || data.incident.pickupSchoolName || '';
+        data.incident.shipmentSchool || data.incident.school || data.incident.pickupSchoolName || '';
       return {
         orderNumber: reference,
         customerName: data.incident.customerName ?? '',
@@ -1288,7 +1297,7 @@ export default function Home() {
                   <option value="">Selecciona un borrador guardado</option>
                   {drafts.map((draft) => (
                     <option key={draft.id} value={draft.id}>
-                      {draft.school || 'Sin colegio'} · {draft.createdByName} ·{' '}
+                      {draft.school || 'Sin colegio'} · {draft.id.startsWith('PLD-AUTO-') ? 'Automático' : draft.createdByName} ·{' '}
                       {new Date(draft.updatedAt).toLocaleString('es-ES', {
                         day: '2-digit',
                         month: '2-digit',
@@ -1299,6 +1308,9 @@ export default function Home() {
                   ))}
                 </select>
               </label>
+              <Button type="button" variant="outline" disabled={loading} onClick={() => void loadDrafts(true)}>
+                Actualizar borradores
+              </Button>
               <Button
                 type="button"
                 variant="outline"
