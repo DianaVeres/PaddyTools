@@ -59,6 +59,7 @@ export default function PrepareIncidentsPage() {
   useEffect(() => { void load(); }, []);
   useEffect(() => { if (selected) detail.current?.scrollIntoView({ block: 'start' }); }, [selected]);
 
+  const hasPlannedShipment = Boolean(selected?.shipmentItems?.length);
   const orderItems = incidentPreparationItems(selected?.products ?? []);
   const allChecked = items.length > 0 && items.every((item) => checked.includes(item.id) && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 1000);
   const query = foldSearchText(filter);
@@ -188,7 +189,7 @@ export default function PrepareIncidentsPage() {
         <p className="whitespace-pre-line break-words">{selected.incidentText}</p>
         <div className="grid gap-2">
           <h2 className="font-semibold">Prendas que se van a enviar</h2>
-          {orderItems.length > 0 && <label className="grid gap-1">
+          {!hasPlannedShipment && orderItems.length > 0 && <label className="grid gap-1">
             Añadir una prenda del pedido
             <select className="w-full min-w-0 rounded-lg border p-2" value="" disabled={busy || items.length >= 100}
               onChange={(event) => {
@@ -201,7 +202,7 @@ export default function PrepareIncidentsPage() {
               </option>)}
             </select>
           </label>}
-          <details>
+          {!hasPlannedShipment && <details>
             <summary className="cursor-pointer">Añadir prenda a mano</summary>
             <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(event) => {
               event.preventDefault();
@@ -216,7 +217,7 @@ export default function PrepareIncidentsPage() {
               <label>Unidades<Input required type="number" min={1} max={1000} value={manual.quantity} onChange={(event) => setManual({ ...manual, quantity: event.target.value })} /></label>
               <Button type="submit" disabled={busy || items.length >= 100}>Añadir y marcar</Button>
             </form>
-          </details>
+          </details>}
         </div>
         {items.length > 0 && <>
           <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto]" onSubmit={(event) => { event.preventDefault(); void scanProduct(barcode); }}>
@@ -237,7 +238,7 @@ export default function PrepareIncidentsPage() {
                 {counts[item.id] > 0 && <> · Leídas {counts[item.id]}/{item.quantity}</>}
               </span>
             </label>
-              <label className="flex flex-wrap items-center gap-2">Unidades a enviar
+              {!hasPlannedShipment && <><label className="flex flex-wrap items-center gap-2">Unidades a enviar
                 <Input type="number" className="w-24" min={1} max={1000} value={item.quantity || ''}
                   onChange={(event) => {
                     const quantity = Number(event.target.value);
@@ -249,7 +250,7 @@ export default function PrepareIncidentsPage() {
               <Button type="button" variant="outline" className="w-fit" onClick={() => {
                 setItems((current) => current.filter((line) => line.id !== item.id));
                 setChecked((current) => current.filter((id) => id !== item.id));
-              }}>Quitar del envío</Button>
+              }}>Quitar del envío</Button></>}
             </div>)}
           </fieldset>
         </>}

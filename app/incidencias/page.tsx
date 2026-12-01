@@ -12,7 +12,6 @@ export default function IncidenciasPage() {
       <header className="incidents-timer-header">
         <a href="/">PaddyTools · Incidencias</a>
         <div id="kpi-timer-slot" className="kpi-timer-slot" />
-        <a href="/incidencias/preparar">Preparar incidencias</a>
       </header>
       <iframe
         src={frameSource}

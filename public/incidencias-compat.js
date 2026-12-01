@@ -16,6 +16,7 @@
     incident_date: text(row.incidentDate).slice(0, 10),
     solved: row.solved ? 1 : 0,
     shipping_required: row.shippingRequired ? 1 : 0,
+    shipment_items: row.shipmentItems || [],
     sent: row.sent ? 1 : 0,
     solved_at: row.solvedAt,
     updated_at: row.updatedAt,
@@ -498,11 +499,132 @@
   addResolutionControls('solved', 'shippingRequired', 'sent');
   addResolutionControls('storeSolved', 'storeShippingRequired', 'storeSent', true);
   addResolutionControls('ownSolved', 'ownShippingRequired', 'ownSent');
+  const recordsForShipment = () => ({ '': current, store: currentStore, own: currentOwn });
+  const shipmentSchoolIds = { '': 'incidentSchoolName', store: 'storeIncidentSchoolName', own: 'ownSchool' };
+  const shipmentPanels = {};
+  const schoolCatalogs = new Map();
+
+  function appendShipmentLine(panel, item = {}) {
+    if (panel.rows.children.length >= 100) return;
+    const line = document.createElement('div');
+    line.className = 'row';
+    const fields = [
+      ['name', 'Prenda', 'text', 220], ['code', 'Código', 'text', 100],
+      ['size', 'Talla', 'text', 50], ['quantity', 'Unidades', 'number', 1000],
+    ];
+    for (const [key, labelText, type, limit] of fields) {
+      const label = document.createElement('label');
+      label.textContent = labelText;
+      const field = document.createElement('input');
+      field.type = type;
+      field.dataset.field = key;
+      field.value = text(item[key] ?? (key === 'quantity' ? 1 : ''));
+      if (type === 'number') { field.min = '1'; field.max = String(limit); }
+      else field.maxLength = limit;
+      label.appendChild(field);
+      line.appendChild(label);
+    }
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Quitar';
+    remove.onclick = () => line.remove();
+    line.appendChild(remove);
+    panel.rows.appendChild(line);
+  }
+
+  function orderShipmentProducts(record) {
+    try {
+      const rows = typeof record?.products_json === 'string' ? JSON.parse(record.products_json) : record?.products_json;
+      return Array.isArray(rows) ? rows.map((row) => {
+        const code = text(row.sku || row.code);
+        const parts = code.split('/');
+        const size = text(row.size || (parts.length >= 4 ? parts[parts.length - 1] : row.variation));
+        return { name: text(row.name), code, size, quantity: 1 };
+      }).filter((row) => row.name) : [];
+    } catch { return []; }
+  }
+
+  async function loadShipmentOptions(prefix) {
+    const panel = shipmentPanels[prefix];
+    if (!panel || panel.section.hidden) return;
+    const record = recordsForShipment()[prefix];
+    const school = document.getElementById(shipmentSchoolIds[prefix])?.value || '';
+    const loadId = ++panel.loadId;
+    const update = (products) => {
+      const seen = new Set();
+      panel.products = products.filter((item) => {
+        const key = [item.name, item.code, item.size].join('|');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      panel.select.replaceChildren(new Option('Selecciona una prenda', ''),
+        ...panel.products.map((item, index) => new Option(item.name + (item.size ? ' · Talla ' + item.size : ''), String(index))));
+    };
+    const orderProducts = orderShipmentProducts(record);
+    update(orderProducts);
+    if (!school) return;
+    if (!schoolCatalogs.has(school)) {
+      schoolCatalogs.set(school, request('/api/school-products?school=' + encodeURIComponent(school)).catch(() => {
+        schoolCatalogs.delete(school);
+        return [];
+      }));
+    }
+    const catalog = await schoolCatalogs.get(school);
+    if (loadId !== panel.loadId || !Array.isArray(catalog)) return;
+    update([...orderProducts, ...catalog.map((item) => ({ name: text(item.name), code: text(item.sku), size: '', quantity: 1 }))]);
+  }
+
+  for (const prefix of ['', 'store', 'own']) {
+    const required = document.getElementById(prefix ? prefix + 'ShippingRequired' : 'shippingRequired');
+    if (!required) continue;
+    const section = document.createElement('details');
+    section.open = true;
+    section.hidden = true;
+    section.style.marginBlock = '12px';
+    section.innerHTML = '<summary>Prendas que se van a enviar</summary><label>Prenda del pedido o del colegio<select></select></label><div></div><button type="button">Añadir prenda a mano</button>';
+    required.closest('.actions').after(section);
+    const panel = { section, select: section.querySelector('select'), rows: section.querySelector('div'), products: [], loadId: 0 };
+    shipmentPanels[prefix] = panel;
+    panel.select.onchange = () => {
+      if (panel.select.value !== '') appendShipmentLine(panel, panel.products[Number(panel.select.value)]);
+      panel.select.value = '';
+    };
+    section.querySelector('button').onclick = () => appendShipmentLine(panel);
+    document.getElementById(shipmentSchoolIds[prefix])?.addEventListener('change', () => void loadShipmentOptions(prefix));
+  }
+
+  function showShipment(prefix, row) {
+    const panel = shipmentPanels[prefix];
+    if (!panel) return;
+    panel.rows.replaceChildren();
+    for (const item of Array.isArray(row?.shipment_items) ? row.shipment_items : []) appendShipmentLine(panel, item);
+  }
+
+  function applyShipment(prefix, record, message) {
+    const panel = shipmentPanels[prefix];
+    if (!panel || !record.shipping_required) return true;
+    const items = [...panel.rows.children].map((line) => {
+      const value = (key) => line.querySelector('[data-field="' + key + '"]').value.trim();
+      return { name: value('name'), code: value('code'), size: value('size'), quantity: Number(value('quantity')) };
+    });
+    if (!items.length || items.some((item) => !item.name || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000)) {
+      message('Indica las prendas que hay que enviar y sus unidades.', 'error');
+      return false;
+    }
+    record.shipment_items = items;
+    return true;
+  }
+
   const syncResolutionControls = (prefix = '') => {
     const pickup = prefix === 'own' ? false : Boolean(document.getElementById(prefix ? `${prefix}PickupSchool` : 'pickupSchool')?.checked);
     const required = Boolean(document.getElementById(prefix ? `${prefix}ShippingRequired` : 'shippingRequired')?.checked);
     const sentInput = document.getElementById(prefix ? `${prefix}Sent` : 'sent');
     const solvedInput = document.getElementById(prefix ? `${prefix}Solved` : 'solved');
+    if (shipmentPanels[prefix]) {
+      shipmentPanels[prefix].section.hidden = !required;
+      if (required) void loadShipmentOptions(prefix);
+    }
     if (sentInput) sentInput.disabled = !required;
     if (solvedInput) solvedInput.disabled = pickup || required;
     if (!prefix) document.getElementById('solveBtn').disabled = pickup || required;
@@ -526,6 +648,7 @@
   const showWithResolution = show;
   show = function (row) {
     showWithResolution(row);
+    showShipment('', row);
     document.getElementById('shippingRequired').checked = Boolean(row.shipping_required);
     document.getElementById('sent').checked = Boolean(row.sent);
     syncResolutionControls('');
@@ -533,12 +656,14 @@
   const showStoreWithResolution = showStore;
   showStore = function (row) {
     showStoreWithResolution(row);
+    showShipment('store', row);
     document.getElementById('storeShippingRequired').checked = Boolean(row.shipping_required);
     syncResolutionControls('store');
   };
   const showOwnWithResolution = showOwn;
   showOwn = function (row) {
     showOwnWithResolution(row);
+    showShipment('own', row);
     document.getElementById('ownShippingRequired').checked = Boolean(row.shipping_required);
     document.getElementById('ownSent').checked = Boolean(row.sent);
     syncResolutionControls('own');
@@ -546,12 +671,14 @@
   const clearStoreWithResolution = clearStore;
   clearStore = function () {
     clearStoreWithResolution();
+    showShipment('store', null);
     document.getElementById('storeShippingRequired').checked = false;
     syncResolutionControls('store');
   };
   const clearOwnWithResolution = clearOwn;
   clearOwn = function () {
     clearOwnWithResolution();
+    showShipment('own', null);
     document.getElementById('ownShippingRequired').checked = false;
     document.getElementById('ownSent').checked = false;
     syncResolutionControls('own');
@@ -561,6 +688,7 @@
     if (current) {
       current.shipping_required = document.getElementById('shippingRequired').checked ? 1 : 0;
       current.sent = document.getElementById('sent').checked ? 1 : 0;
+      if (!applyShipment('', current, status)) return null;
     }
     return saveWithResolution(force);
   };
@@ -568,6 +696,7 @@
   saveStore = async function () {
     currentStore = currentStore || {};
     currentStore.shipping_required = document.getElementById('storeShippingRequired').checked ? 1 : 0;
+    if (!applyShipment('store', currentStore, storeMessage)) return null;
     return saveStoreWithResolution();
   };
   const saveOwnWithResolution = saveOwn;
@@ -575,6 +704,7 @@
     currentOwn = currentOwn || {};
     currentOwn.shipping_required = document.getElementById('ownShippingRequired').checked ? 1 : 0;
     currentOwn.sent = document.getElementById('ownSent').checked ? 1 : 0;
+    if (!applyShipment('own', currentOwn, ownMessage)) return null;
     return saveOwnWithResolution();
   };
   setIncidentSolved = async function (input) {

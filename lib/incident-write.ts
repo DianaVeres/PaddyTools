@@ -13,6 +13,7 @@ import {
   resolvedIncidentState,
 } from '@/lib/incident-resolution';
 import type { AuthUser } from '@/lib/auth';
+import { validatedShipmentItems } from '@/lib/incident-preparation';
 import { appendIncidentAudit } from '@/lib/incident-audit';
 
 export class IncidentValidationError extends Error {}
@@ -49,6 +50,12 @@ export async function prepareIncidentWrite(
     throw new IncidentValidationError(
       'Describe la incidencia antes de guardar.',
     );
+
+  if (incoming.shipment_items !== undefined && Boolean(Number(record.shipping_required))) {
+    const shipmentItems = validatedShipmentItems(incoming.shipment_items);
+    if (!shipmentItems) throw new IncidentValidationError('Indica las prendas que hay que enviar y sus unidades.');
+    record.shipment_items = shipmentItems;
+  }
 
   const requestedId = incidentTextValue(incoming.record_id).trim();
   const previous = requestedId

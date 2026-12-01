@@ -1,9 +1,10 @@
-import { Mail, PackageCheck, ScanBarcode, Undo2 } from 'lucide-react';
+import { AlertTriangle, Mail, PackageCheck, ScanBarcode, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { SessionUser } from '@/lib/dashboard-types';
 
 const modules = [
   { href: '/preparar-pedidos', label: 'Preparar pedidos', icon: PackageCheck, className: 'order-preparation', permissions: ['pedidos'] },
+  { href: '/incidencias/preparar', label: 'Preparar incidencias', icon: AlertTriangle, className: 'order-preparation', permissions: ['incidencias'] },
   { href: '/gestionar-devoluciones', label: 'Gestionar devoluciones', icon: Undo2, className: '', permissions: ['pedidos', 'detalle'] },
   { href: '/hotline', label: 'Hotline', icon: Mail, className: 'hotline', permissions: ['hotline'] },
   { href: '/inventarios', label: 'Inventarios', icon: ScanBarcode, className: 'inventories', permissions: ['inventarios'] },

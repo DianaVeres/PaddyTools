@@ -14,7 +14,7 @@ import {
   incidentResolutionFromRecord,
   resolvedIncidentState,
 } from '@/lib/incident-resolution';
-import { needsIncidentShipment } from '@/lib/incident-preparation';
+import { incidentPreparationItems, needsIncidentShipment } from '@/lib/incident-preparation';
 import type { AuthUser } from '@/lib/auth';
 import { appendIncidentAudit } from '@/lib/incident-audit';
 
@@ -48,6 +48,9 @@ export async function incidentStatusUpdate(
 ) {
   const stored = findStoredIncident(await readAllIncidentRows(), changes);
   if (!stored || (options.requirePendingShipment && !needsIncidentShipment(mapStoredIncident(stored)))) return null;
+  if (options.requirePendingShipment && Array.isArray(stored.data.shipment_items) && stored.data.shipment_items.length &&
+      JSON.stringify(incidentPreparationItems(stored.data.shipment_items)) !== JSON.stringify(options.shipmentItems))
+    return null;
   const now = new Date().toISOString();
   const requested = {
     ...stored.data,

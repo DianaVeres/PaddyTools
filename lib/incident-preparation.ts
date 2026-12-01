@@ -6,6 +6,14 @@ export function needsIncidentShipment(incident: Pick<IncidentRecord, 'shippingRe
 
 export type IncidentShipmentItem = { id: number; name: string; code: string; size: string; quantity: number };
 
+export function validatedShipmentItems(value: unknown): IncidentShipmentItem[] | null {
+  if (!Array.isArray(value) || !value.length || value.length > 100) return null;
+  const items = incidentPreparationItems(value);
+  return items.length === value.length && items.every((item, index) =>
+    item.name.length <= 220 && item.code.length <= 100 && item.size.length <= 50 &&
+    item.quantity === value[index].quantity && item.quantity <= 1000) ? items : null;
+}
+
 export function incidentPreparationItems(products: unknown[]): IncidentShipmentItem[] {
   return products.flatMap((product, index) => {
     if (!product || typeof product !== 'object') return [];
