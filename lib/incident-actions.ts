@@ -44,13 +44,14 @@ export function findStoredIncident(
 export async function incidentStatusUpdate(
   changes: IncidentStatusChanges,
   actor: AuthUser | null = null,
-  options: { requirePendingShipment?: boolean } = {},
+  options: { requirePendingShipment?: boolean; shipmentItems?: unknown[] } = {},
 ) {
   const stored = findStoredIncident(await readAllIncidentRows(), changes);
   if (!stored || (options.requirePendingShipment && !needsIncidentShipment(mapStoredIncident(stored)))) return null;
   const now = new Date().toISOString();
   const requested = {
     ...stored.data,
+    ...(options.shipmentItems ? { shipment_items: options.shipmentItems } : {}),
     ...(typeof changes.received === 'boolean'
       ? {
           pickup_received: changes.received ? 1 : 0,

@@ -99,6 +99,7 @@ export function mapStoredIncident(stored: StoredIncident, fallback = '') {
     isRecurrence: Boolean(Number(row.is_recurrence)),
     recurrenceCount: Number(row.recurrence_count || 0),
     products,
+    shipmentItems: Array.isArray(row.shipment_items) ? row.shipment_items : [],
     images,
     auditLog: readIncidentAudit(row.audit_log_json),
   };

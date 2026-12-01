@@ -4,7 +4,9 @@ export function needsIncidentShipment(incident: Pick<IncidentRecord, 'shippingRe
   return incident.shippingRequired && !incident.sent;
 }
 
-export function incidentPreparationItems(products: unknown[]) {
+export type IncidentShipmentItem = { id: number; name: string; code: string; size: string; quantity: number };
+
+export function incidentPreparationItems(products: unknown[]): IncidentShipmentItem[] {
   return products.flatMap((product, index) => {
     if (!product || typeof product !== 'object') return [];
     const row = product as Record<string, unknown>;
