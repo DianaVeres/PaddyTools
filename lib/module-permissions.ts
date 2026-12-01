@@ -45,7 +45,7 @@ export function moduleForPath(pathname: string): AppPermission | undefined {
     reservas: ['/api/monday', '/preparar-reservas', '/api/reservation-preparation'],
     recogidas: ['/api/recogidas'],
     envios: ['/api/shipping'],
-    incidencias: ['/incidencias', '/incidencias-app.html', '/api/incidents', '/api/records'],
+    incidencias: ['/incidencias', '/incidencias-app.html', '/api/incidents', '/api/incident-preparation', '/api/records'],
     kpis: ['/kpis', '/api/kpis', '/api/kpi-order-count', '/api/kpi-work-logs', '/api/quality-errors'],
     pedidos: ['/preparar-pedidos', '/api/order-preparation', '/gestionar-devoluciones', '/api/order-returns'],
     fichas: ['/fichas-tecnicas', '/api/technical-sheets'],

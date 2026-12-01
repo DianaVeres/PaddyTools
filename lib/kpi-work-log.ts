@@ -15,6 +15,7 @@ export const KPI_ACTIVITIES = [
   ['comprobacion', 'Comprobar pedidos'],
   ['packing', 'Preparar PackingLists'],
   ['incidencias', 'Preparar incidencias'],
+  ['envio_incidencias', 'Preparar envíos de incidencias'],
   ['correos', 'Responder correos'],
   ['recogidas', 'Gestionar recogidas'],
   MAINTENANCE_KPI_ACTIVITY,
@@ -30,6 +31,7 @@ export const AUTOMATIC_KPI_ACTIVITIES = [
   'preparacion_reservas',
   'recogidas',
   'incidencias',
+  'envio_incidencias',
 ] as const;
 export const RETIRED_KPI_ACTIVITIES = ['comprobacion', 'estado_inicial', 'atencion_cliente'] as const;
 export const ADMIN_ONLY_KPI_ACTIVITIES = ['mantenimiento'] as const;

@@ -1,3 +1,4 @@
+import { needsIncidentShipment } from '@/lib/incident-preparation';
 import { incidentReferenceCandidates } from '@/lib/global-search';
 import {
   incidentTextValue,
@@ -5,13 +6,14 @@ import {
   readAllIncidentRows,
 } from '@/lib/incident-store';
 
-export async function listIncidents(scope: 'all' | 'pickups') {
+export async function listIncidents(scope: 'all' | 'pickups' | 'shipments') {
   const rows = await readAllIncidentRows();
   const selected =
     scope === 'pickups'
       ? rows.filter((row) => Boolean(Number(row.data.pickup_school)))
       : rows;
-  return selected.map((row) => mapStoredIncident(row));
+  const incidents = selected.map((row) => mapStoredIncident(row));
+  return scope === 'shipments' ? incidents.filter(needsIncidentShipment) : incidents;
 }
 
 export async function findIncidents(id: string, number: string) {

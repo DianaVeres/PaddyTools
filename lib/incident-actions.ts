@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { env } from 'cloudflare:workers';
 import { getDb } from '@/db';
 import { incidentRecords } from '@/db/schema';
@@ -14,6 +14,7 @@ import {
   incidentResolutionFromRecord,
   resolvedIncidentState,
 } from '@/lib/incident-resolution';
+import { needsIncidentShipment } from '@/lib/incident-preparation';
 import type { AuthUser } from '@/lib/auth';
 import { appendIncidentAudit } from '@/lib/incident-audit';
 
@@ -43,9 +44,10 @@ export function findStoredIncident(
 export async function incidentStatusUpdate(
   changes: IncidentStatusChanges,
   actor: AuthUser | null = null,
+  options: { requirePendingShipment?: boolean } = {},
 ) {
   const stored = findStoredIncident(await readAllIncidentRows(), changes);
-  if (!stored) return null;
+  if (!stored || (options.requirePendingShipment && !needsIncidentShipment(mapStoredIncident(stored)))) return null;
   const now = new Date().toISOString();
   const requested = {
     ...stored.data,
@@ -107,7 +109,8 @@ export async function incidentStatusUpdate(
   return {
     statement: getDb().update(incidentRecords)
       .set(incidentFieldsFor(stored.id, data))
-      .where(eq(incidentRecords.id, stored.id)),
+      .where(and(eq(incidentRecords.id, stored.id), options.requirePendingShipment && stored.data.updated_at
+        ? eq(incidentRecords.updatedAt, incidentTextValue(stored.data.updated_at)) : undefined)),
     incident: mapStoredIncident({ id: stored.id, data }, changes.orderNumber),
   };
 }
