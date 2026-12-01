@@ -45,6 +45,7 @@ import {
   mergePackingDictation,
   normalizePackingScannerInput,
   packingListType,
+  packingReferenceFromQr,
   parsePackingBoxes,
 } from '@/lib/packing-references';
 import {
@@ -212,6 +213,10 @@ export default function Home() {
   const [drafts, setDrafts] = useState<PackingDraft[]>([]);
   const [draftSelectionId, setDraftSelectionId] = useState('');
   const [activeDraftId, setActiveDraftId] = useState('');
+  const [reviewed, setReviewed] = useState<string[]>([]);
+  const [reviewCode, setReviewCode] = useState('');
+  const [reviewFeedback, setReviewFeedback] = useState<{ text: string; error: boolean } | null>(null);
+  const reviewInput = useRef<HTMLInputElement>(null);
   const [activeDraftVersion, setActiveDraftVersion] = useState('');
 
   useEffect(() => {
@@ -298,6 +303,10 @@ export default function Home() {
     setOrderMonth(draft.orderMonth);
     setBoxes(draft.boxes);
     setActiveDraftId(draft.id);
+    setReviewed([]);
+    setReviewCode('');
+    setReviewFeedback(null);
+    requestAnimationFrame(() => reviewInput.current?.focus());
     setActiveDraftVersion(draft.updatedAt);
     setMessage(
       `Borrador de ${draft.school || 'PackingList sin colegio'} recuperado.`,
@@ -363,6 +372,24 @@ export default function Home() {
     boxesValueRef.current = boxes;
   }, [boxes]);
 
+  function reviewPackingReference(value: string) {
+    const reference = packingReferenceFromQr(value);
+    if (!reference || !parsePackingBoxes(boxesValueRef.current).some((item) => item.orderNumber === reference)) {
+      setReviewFeedback({ text: reference ? `${reference} no figura en el borrador.` : 'El código leído no es una referencia de PackingList.', error: true });
+      return false;
+    }
+    setReviewed((current) => current.includes(reference) ? current : [...current, reference]);
+    setReviewFeedback({ text: `${reference} comprobado.`, error: false });
+    return true;
+  }
+
+  function reviewFromReader() {
+    if (!reviewCode.trim()) return;
+    reviewPackingReference(reviewCode);
+    setReviewCode('');
+    reviewInput.current?.focus();
+  }
+
   function closeQrScanner() {
     scannerControlsRef.current?.stop();
     scannerControlsRef.current = null;
@@ -385,6 +412,13 @@ export default function Home() {
         (result) => {
           if (!result || cancelled || scanHandledRef.current) return;
           const scannedValue = result.getText();
+          if (activeDraftId) {
+            scanHandledRef.current = true;
+            reviewPackingReference(scannedValue);
+            closeQrScanner();
+            requestAnimationFrame(() => reviewInput.current?.focus());
+            return;
+          }
           const added = appendScannedPackingReference(
             boxesValueRef.current,
             scannedValue,
@@ -422,7 +456,7 @@ export default function Home() {
       scannerControlsRef.current?.stop();
       scannerControlsRef.current = null;
     };
-  }, [scannerOpen]);
+  }, [scannerOpen, activeDraftId]);
 
   // Activa o detiene el reconocimiento de voz y añade lo reconocido al campo.
   function toggleDictation() {
@@ -1453,6 +1487,27 @@ export default function Home() {
                 }
               />
             </label>
+            {activeDraftId && <section className="grid gap-2 rounded-lg border p-3" aria-label="Comprobar referencias del borrador">
+              <label className="grid gap-1">
+                <strong>Comprobar referencias del borrador</strong>
+                <Input ref={reviewInput} value={reviewCode} autoComplete="off" placeholder="Escanea con la PDA o escribe el código"
+                  onChange={(event) => setReviewCode(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') { event.preventDefault(); reviewFromReader(); }
+                  }} />
+              </label>
+              <Button type="button" variant="outline" className="w-fit" disabled={!reviewCode.trim()} onClick={reviewFromReader}>Comprobar código</Button>
+              {reviewFeedback && <p role="status" className={reviewFeedback.error ? 'text-red-700' : 'text-green-700'}>{reviewFeedback.text}</p>}
+              <div className="flex flex-wrap gap-2">
+                {[...new Set(parsePackingBoxes(boxes).map((item) => item.orderNumber))].map((reference) => {
+                  const verified = reviewed.includes(reference);
+                  return <span key={reference} className={verified ? 'rounded bg-green-50 px-2 py-1 font-bold text-green-800' : 'rounded bg-slate-100 px-2 py-1'}
+                    aria-label={reference + (verified ? ', comprobado' : ', pendiente de comprobar')}>
+                    {verified && '✓ '}{reference}
+                  </span>;
+                })}
+              </div>
+            </section>}
             <div className="example">
               <b>Ejemplo</b>
               <code>CAJA 1: PA46904, R1234, IN5678</code>
