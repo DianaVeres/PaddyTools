@@ -64,7 +64,7 @@ export default function PrepareIncidentsPage() {
   const allChecked = items.length > 0 && items.every((item) => checked.includes(item.id) && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 1000);
   const query = foldSearchText(filter);
   const matches = rows.filter((row) => !query || [
-    row.orderNumber, row.customerName, row.school, row.incidentText,
+    row.orderNumber, row.customerName, row.shipmentSchool || row.school, row.incidentText,
     ...incidentPreparationItems(row.products).flatMap((item) => [item.code, item.name]),
   ].some((value) => foldSearchText(value).includes(query)));
 
@@ -99,7 +99,7 @@ export default function PrepareIncidentsPage() {
   function print(row: IncidentRecord) {
     void printStandaloneLabel([
       `INCIDENCIA ${row.orderNumber}`, `NOMBRE: ${row.customerName}`,
-      `FECHA: ${row.incidentDate.slice(0, 10)}`, `COLEGIO: ${row.school}`,
+      `FECHA: ${row.incidentDate.slice(0, 10)}`, `COLEGIO: ${row.shipmentSchool || row.school}`,
     ], row.orderNumber, 'ESCANEAR INCIDENCIA').catch(() => setNotice('No se pudo abrir la etiqueta.'));
   }
 
@@ -185,7 +185,8 @@ export default function PrepareIncidentsPage() {
       {notice && <p className="rounded-lg bg-white p-3" role="status">{notice}</p>}
       {selected && <section ref={detail} className={panel}>
         <h1 className="text-lg font-bold">{selected.orderNumber} · {selected.customerName}</h1>
-        {selected.school && <p>{selected.school}</p>}
+        {(selected.shipmentSchool || selected.school) && <p>{selected.shipmentSchool || selected.school}</p>}
+        {selected.shipmentNotes && <p className="whitespace-pre-line break-words">{selected.shipmentNotes}</p>}
         <p className="whitespace-pre-line break-words">{selected.incidentText}</p>
         <div className="grid gap-2">
           <h2 className="font-semibold">Prendas que se van a enviar</h2>
@@ -275,7 +276,7 @@ export default function PrepareIncidentsPage() {
         <h2 className="font-bold">Pendientes de envío ({matches.length})</h2>
         {loading ? <p>Cargando incidencias…</p> : !matches.length ? <p>No hay incidencias pendientes que coincidan.</p> : matches.map((row) => (
           <article key={row.id} className={panel + ' sm:grid-cols-[1fr_auto_auto]'}>
-            <div className="min-w-0 break-words"><b>{row.orderNumber} · {row.customerName}</b><br />{row.school} · {row.incidentDate.slice(0, 10)}</div>
+            <div className="min-w-0 break-words"><b>{row.orderNumber} · {row.customerName}</b><br />{row.shipmentSchool || row.school} · {row.incidentDate.slice(0, 10)}</div>
             <Button type="button" disabled={busy} variant="outline" onClick={() => open(row)}>Abrir</Button>
             <Button type="button" variant="outline" onClick={() => print(row)}>Imprimir etiqueta</Button>
           </article>

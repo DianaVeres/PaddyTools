@@ -25,6 +25,8 @@ export type IncidentRecord = {
   recurrenceCount: number;
   products: unknown[];
   shipmentItems?: unknown[];
+  shipmentSchool?: string;
+  shipmentNotes?: string;
   images: IncidentImage[];
   auditLog: IncidentAuditEntry[];
 };

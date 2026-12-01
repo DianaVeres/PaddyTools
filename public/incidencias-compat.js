@@ -17,6 +17,8 @@
     solved: row.solved ? 1 : 0,
     shipping_required: row.shippingRequired ? 1 : 0,
     shipment_items: row.shipmentItems || [],
+    shipment_school: row.shipmentSchool || '',
+    shipment_notes: row.shipmentNotes || '',
     sent: row.sent ? 1 : 0,
     solved_at: row.solvedAt,
     updated_at: row.updatedAt,
@@ -504,32 +506,43 @@
   const shipmentPanels = {};
   const schoolCatalogs = new Map();
 
-  function appendShipmentLine(panel, item = {}) {
-    if (panel.rows.children.length >= 100) return;
-    const line = document.createElement('div');
-    line.className = 'row';
-    const fields = [
-      ['name', 'Prenda', 'text', 220], ['code', 'Código', 'text', 100],
-      ['size', 'Talla', 'text', 50], ['quantity', 'Unidades', 'number', 1000],
-    ];
-    for (const [key, labelText, type, limit] of fields) {
-      const label = document.createElement('label');
-      label.textContent = labelText;
-      const field = document.createElement('input');
-      field.type = type;
-      field.dataset.field = key;
-      field.value = text(item[key] ?? (key === 'quantity' ? 1 : ''));
-      if (type === 'number') { field.min = '1'; field.max = String(limit); }
-      else field.maxLength = limit;
-      label.appendChild(field);
-      line.appendChild(label);
+  function shipmentRows(panel, products, selected = []) {
+    const keyOf = (item) => item.name + '|' + item.code;
+    const groups = new Map();
+    for (const item of selected) {
+      const key = keyOf(item);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
     }
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = 'Quitar';
-    remove.onclick = () => line.remove();
-    line.appendChild(remove);
-    panel.rows.appendChild(line);
+    const catalog = new Map(products.map((item) => [keyOf(item), item]));
+    for (const [key, items] of groups) if (!catalog.has(key)) catalog.set(key, items[0]);
+    panel.products = [...catalog.values()];
+    panel.rows.innerHTML = panel.products.length
+      ? renderGarmentPickerRows(
+        panel.products.map((item) => ({ ...item, sku: item.code })),
+        (item) => (groups.get(keyOf(item)) || []).map((entry) => ({ size: entry.size, units: entry.quantity })),
+      )
+      : '<p class="muted">Selecciona un colegio para ver sus prendas.</p>';
+    for (const line of panel.rows.querySelectorAll('.pick-product')) syncShipmentLine(line);
+  }
+
+  function syncShipmentLine(line) {
+    const enabled = line.querySelector('.pick-check').checked;
+    line.classList.toggle('disabled', !enabled);
+    line.querySelectorAll('.pick-size,.pick-units,.add-size,.remove-size').forEach((input) => { input.disabled = !enabled; });
+  }
+
+  function readShipmentRows(panel) {
+    return [...panel.rows.querySelectorAll('.pick-product')].flatMap((line) => {
+      if (!line.querySelector('.pick-check').checked) return [];
+      const groups = [line, ...line.querySelectorAll('.extra-size-row')];
+      return groups.map((group) => ({
+        name: line.dataset.name,
+        code: line.dataset.code,
+        size: group.querySelector('.pick-size').value.trim(),
+        quantity: group.querySelector('.pick-units').value,
+      }));
+    });
   }
 
   function orderShipmentProducts(record) {
@@ -539,7 +552,7 @@
         const code = text(row.sku || row.code);
         const parts = code.split('/');
         const size = text(row.size || (parts.length >= 4 ? parts[parts.length - 1] : row.variation));
-        return { name: text(row.name), code, size, quantity: 1 };
+        return { name: text(row.name), code, size };
       }).filter((row) => row.name) : [];
     } catch { return []; }
   }
@@ -548,22 +561,13 @@
     const panel = shipmentPanels[prefix];
     if (!panel || panel.section.hidden) return;
     const record = recordsForShipment()[prefix];
-    const school = document.getElementById(shipmentSchoolIds[prefix])?.value || '';
+    const school = panel.school.value;
     const loadId = ++panel.loadId;
-    const update = (products) => {
-      const seen = new Set();
-      panel.products = products.filter((item) => {
-        const key = [item.name, item.code, item.size].join('|');
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-      panel.select.replaceChildren(new Option('Selecciona una prenda', ''),
-        ...panel.products.map((item, index) => new Option(item.name + (item.size ? ' · Talla ' + item.size : ''), String(index))));
-    };
     const orderProducts = orderShipmentProducts(record);
-    update(orderProducts);
-    if (!school) return;
+    if (!school) {
+      shipmentRows(panel, orderProducts, readShipmentRows(panel));
+      return;
+    }
     if (!schoolCatalogs.has(school)) {
       schoolCatalogs.set(school, request('/api/school-products?school=' + encodeURIComponent(school)).catch(() => {
         schoolCatalogs.delete(school);
@@ -572,46 +576,84 @@
     }
     const catalog = await schoolCatalogs.get(school);
     if (loadId !== panel.loadId || !Array.isArray(catalog)) return;
-    update([...orderProducts, ...catalog.map((item) => ({ name: text(item.name), code: text(item.sku), size: '', quantity: 1 }))]);
+    const products = catalog.map((item) => ({ name: text(item.name), code: text(item.sku) }));
+    const keys = new Set(products.map((item) => item.name + '|' + item.code));
+    shipmentRows(panel, [...products, ...orderProducts.filter((item) => !keys.has(item.name + '|' + item.code))], readShipmentRows(panel));
   }
 
   for (const prefix of ['', 'store', 'own']) {
     const required = document.getElementById(prefix ? prefix + 'ShippingRequired' : 'shippingRequired');
     if (!required) continue;
-    const section = document.createElement('details');
-    section.open = true;
+    const section = document.createElement('section');
     section.hidden = true;
     section.style.marginBlock = '12px';
-    section.innerHTML = '<summary>Prendas que se van a enviar</summary><label>Prenda del pedido o del colegio<select></select></label><div></div><button type="button">Añadir prenda a mano</button>';
+    const schoolId = (prefix || 'order') + 'ShipmentSchool';
+    section.innerHTML = `<label for="${schoolId}">Colegio</label><select id="${schoolId}"></select>
+      <label style="margin-top:12px">Productos para enviar</label><div class="product-picker"></div>
+      <label style="margin-top:12px">Observaciones<textarea maxlength="1000"></textarea></label>
+      <details style="margin-top:8px"><summary>Añadir prenda a mano</summary>
+        <label>Prenda<input type="text" maxlength="220"></label>
+        <label>Código (opcional)<input type="text" maxlength="100"></label>
+        <button type="button">Añadir a la lista</button></details>`;
     required.closest('.actions').after(section);
-    const panel = { section, select: section.querySelector('select'), rows: section.querySelector('div'), products: [], loadId: 0 };
+    const panel = { section, school: section.querySelector('select'), rows: section.querySelector('.product-picker'),
+      products: [], loadId: 0, schoolLoadId: 0, chosenSchool: '' };
     shipmentPanels[prefix] = panel;
-    panel.select.onchange = () => {
-      if (panel.select.value !== '') appendShipmentLine(panel, panel.products[Number(panel.select.value)]);
-      panel.select.value = '';
+    panel.school.onchange = () => {
+      panel.chosenSchool = panel.school.value;
+      void loadShipmentOptions(prefix);
     };
-    section.querySelector('button').onclick = () => appendShipmentLine(panel);
-    document.getElementById(shipmentSchoolIds[prefix])?.addEventListener('change', () => void loadShipmentOptions(prefix));
+    panel.rows.onchange = (event) => {
+      if (event.target.matches('.pick-check')) syncShipmentLine(event.target.closest('.pick-product'));
+    };
+    panel.rows.onclick = (event) => {
+      const button = event.target.closest('button');
+      if (button?.classList.contains('add-size')) button.insertAdjacentHTML('beforebegin', extraSizeHtml());
+      if (button?.classList.contains('remove-size')) button.closest('.extra-size-row').remove();
+    };
+    section.querySelector('details button').onclick = () => {
+      const [name, code] = section.querySelectorAll('details input');
+      if (!name.value.trim()) { name.focus(); return; }
+      shipmentRows(panel, panel.products, [...readShipmentRows(panel), {
+        name: name.value.trim(), code: code.value.trim(), size: '', quantity: '1',
+      }]);
+      name.value = '';
+      code.value = '';
+    };
+    document.getElementById(shipmentSchoolIds[prefix])?.addEventListener('change', () => {
+      if (!panel.chosenSchool) void refreshShipmentSchool(prefix);
+    });
+  }
+
+  async function refreshShipmentSchool(prefix) {
+    const panel = shipmentPanels[prefix];
+    if (!panel || panel.section.hidden) return;
+    const id = ++panel.schoolLoadId;
+    const school = panel.chosenSchool || document.getElementById(shipmentSchoolIds[prefix])?.value || '';
+    await fillIncidentSchool(panel.school.id, school);
+    if (id === panel.schoolLoadId) await loadShipmentOptions(prefix);
   }
 
   function showShipment(prefix, row) {
     const panel = shipmentPanels[prefix];
     if (!panel) return;
-    panel.rows.replaceChildren();
-    for (const item of Array.isArray(row?.shipment_items) ? row.shipment_items : []) appendShipmentLine(panel, item);
+    panel.loadId++;
+    panel.schoolLoadId++;
+    panel.chosenSchool = text(row?.shipment_school);
+    panel.section.querySelector('textarea').value = text(row?.shipment_notes);
+    shipmentRows(panel, orderShipmentProducts(row), Array.isArray(row?.shipment_items) ? row.shipment_items : []);
   }
 
   function applyShipment(prefix, record, message) {
     const panel = shipmentPanels[prefix];
     if (!panel || !record.shipping_required) return true;
-    const items = [...panel.rows.children].map((line) => {
-      const value = (key) => line.querySelector('[data-field="' + key + '"]').value.trim();
-      return { name: value('name'), code: value('code'), size: value('size'), quantity: Number(value('quantity')) };
-    });
-    if (!items.length || items.some((item) => !item.name || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000)) {
-      message('Indica las prendas que hay que enviar y sus unidades.', 'error');
+    const items = readShipmentRows(panel).map((item) => ({ ...item, quantity: Number(item.quantity) }));
+    if (!items.length || items.length > 100 || items.some((item) => !item.name || !item.size || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000)) {
+      message('Marca las prendas que hay que enviar e indica sus tallas y unidades.', 'error');
       return false;
     }
+    record.shipment_school = panel.school.value;
+    record.shipment_notes = panel.section.querySelector('textarea').value.trim();
     record.shipment_items = items;
     return true;
   }
@@ -623,7 +665,7 @@
     const solvedInput = document.getElementById(prefix ? `${prefix}Solved` : 'solved');
     if (shipmentPanels[prefix]) {
       shipmentPanels[prefix].section.hidden = !required;
-      if (required) void loadShipmentOptions(prefix);
+      if (required) void refreshShipmentSchool(prefix);
     }
     if (sentInput) sentInput.disabled = !required;
     if (solvedInput) solvedInput.disabled = pickup || required;
