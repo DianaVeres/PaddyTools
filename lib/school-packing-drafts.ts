@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { eq, inArray } from 'drizzle-orm';
 import { getDb, getPackingDb } from '@/db';
 import { packingListDrafts, packingListOrders } from '@/db/schema';
-import { packingReferenceFromQr, parsePackingBoxes } from '@/lib/packing-references';
+import { normalizePackingScannerInput, packingReferenceFromQr, parsePackingBoxes } from '@/lib/packing-references';
 import { packingSchoolKey } from '@/lib/school-matching';
 import { preparationRoute } from '@/lib/order-preparation-routing';
 import { searchKey } from '@/lib/global-search';
@@ -54,7 +54,7 @@ export async function packedSchoolReferences(references: string[]) {
 
 export function remainingPackingBoxes(boxes: string, packed: Set<string>) {
   const parsed = parsePackingBoxes(boxes);
-  if (!parsed.some((item) => packed.has(item.orderNumber))) return boxes;
+  if (!parsed.some((item) => packed.has(item.orderNumber))) return normalizePackingScannerInput(boxes.trim() + '\n').trim();
   const groups = new Map<string, string[]>();
   for (const item of parsed) {
     if (packed.has(item.orderNumber)) continue;
@@ -94,7 +94,7 @@ export async function addSchoolPackingReference(input: {
         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         WHERE EXISTS (SELECT 1 FROM school_packing_sources WHERE source_id = ? AND claim = ?) AND ? = 0
         ON CONFLICT(id) DO UPDATE SET boxes = excluded.boxes, updated_at = excluded.updated_at`)
-        .bind(draftId, school, day, year, month, existing ? existing.boxes + '\n' + reference : 'CAJA 1: ' + reference,
+        .bind(draftId, school, day, year, month, existing ? normalizePackingScannerInput(existing.boxes.trim() + '\n' + reference + '\n').trim() : 'CAJA 1: ' + reference,
           input.actor.email, input.actor.displayName, updatedAt, updatedAt, input.sourceId, claim, Number(Boolean(alreadyPresent))),
     ]);
     if (claimed.meta.changes) return !alreadyPresent;
