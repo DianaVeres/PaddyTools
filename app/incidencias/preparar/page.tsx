@@ -260,7 +260,10 @@ export default function PrepareIncidentsPage() {
           <label className="grid gap-1">Número de seguimiento<Input value={tracking} onChange={(event) => setTracking(event.target.value)} /></label>
           <Button type="button" variant="outline" disabled={busy} onClick={() => setCamera('shipment')}>Escanear etiqueta de envío</Button>
           {message && <p className="whitespace-pre-line break-words rounded border p-3">{message}</p>}
-          {mail && <a className="underline" href={mail}>Abrir correo</a>}
+          {mail && <div>
+            <a className="underline" href={mail}>Abrir borrador de correo</a>
+            <p className="text-sm">En Outlook, selecciona tienda@paddy.es en el campo De.</p>
+          </div>}
           {whatsapp && <a className="underline" href={whatsapp} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
           {message && !mail && !whatsapp && <p>Esta incidencia no tiene un contacto válido para el aviso.</p>}
         </div>}

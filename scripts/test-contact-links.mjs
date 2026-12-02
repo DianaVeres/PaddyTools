@@ -18,11 +18,11 @@ assert.equal(isValidEmail('cliente @example.com'), false);
 const email = buildEmailLink(
   ' cliente@example.com ',
   'Pedido PA123 preparado',
-  'Hola Ana & José',
+  'Hola Ana & José\nSeguimiento A+B',
 );
 assert.match(email, /^mailto:cliente@example\.com\?/);
-assert.match(email, /subject=Pedido\+PA123\+preparado/);
-assert.match(email, /body=Hola\+Ana\+%26\+Jos%C3%A9/);
+assert.match(email, /subject=Pedido%20PA123%20preparado/);
+assert.match(email, /body=Hola%20Ana%20%26%20Jos%C3%A9%0D%0ASeguimiento%20A%2BB/);
 assert.equal(buildEmailLink('correo-invalido', 'Asunto', 'Texto'), null);
 
 assert.equal(
