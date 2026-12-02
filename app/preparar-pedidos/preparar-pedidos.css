@@ -122,10 +122,6 @@
   color: #176b9a;
 }
 .order-preparation-columns article:nth-child(2) > svg {
-  background: #fff0e4;
-  color: #cf6326;
-}
-.order-preparation-columns article:nth-child(3) > svg {
   background: #e4f5eb;
   color: #198754;
 }

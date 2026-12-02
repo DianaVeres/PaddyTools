@@ -12,7 +12,6 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardList,
-  PackageCheck,
   RefreshCw,
   Archive,
   RotateCcw,
@@ -553,8 +552,6 @@ export default function PrepararPedidosPage() {
           data-expanded={headerExpanded}
         >
           <div id="kpi-timer-slot" className="kpi-timer-slot" />
-          <a href="/recogidas-tienda">Recogidas en tienda</a>
-          <a href="/preparar-pedidos/registro">Registro de preparados</a>
           <Button variant="outline" onClick={() => window.location.assign('/')}>
             <ArrowLeft /> Gestión unificada
           </Button>
@@ -599,18 +596,17 @@ export default function PrepararPedidosPage() {
             </div>
           </article>
           <article>
-            <PackageCheck />
-            <div>
-              <span>EN PREPARACIÓN</span>
-              <strong>Trabajo en curso</strong>
-            </div>
-          </article>
-          <article>
             <CheckCircle2 />
             <div>
               <span>PREPARADOS</span>
               <strong>{finalizedToday} finalizados hoy</strong>
             </div>
+          </article>
+          <article>
+            <Button variant="outline" nativeButton={false} render={<a href="/preparar-pedidos/registro" />}
+              className="w-full whitespace-normal">
+              <ClipboardList /> Registro de preparados
+            </Button>
           </article>
         </div>
 
