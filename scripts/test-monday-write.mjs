@@ -3,6 +3,16 @@ import { createMondayReservation, mondayReservationValues } from '../lib/monday-
 
 import { mondayReservationDelivery } from '../lib/monday-reservation-delivery.ts';
 
+import { canPrepareReservation, isStorePickupReservation } from '../lib/reservation-preparation.ts';
+
+const legacy = { status: 'PARA PREPARAR', units: '2', pending: '0', sentUnits: '0' };
+assert.equal(canPrepareReservation(legacy), true);
+assert.equal(canPrepareReservation({ ...legacy, status: 'ENTREGADO/ENVIADO' }), false);
+assert.equal(canPrepareReservation({ ...legacy, sentUnits: '2' }), false);
+assert.equal(isStorePickupReservation('Recogida en tienda Paddy'), true);
+assert.equal(isStorePickupReservation('Entrega en la tienda'), true);
+assert.equal(isStorePickupReservation('Recogida en tienda, entrega en colegio'), false);
+
 const originalFetch = globalThis.fetch;
 try {
   let created;

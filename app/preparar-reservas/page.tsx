@@ -16,7 +16,7 @@ import { canPrepareReservation, reservationBarcodeMatches, reservationPendingUni
 import '../preparar-pedidos/preparar-pedidos.css';
 
 const article = (row: Reservation) => row.articleDescription || row.article || row.code;
-const eligible = (row: Reservation) => canPrepareReservation(row.status, row.pending);
+const eligible = canPrepareReservation;
 const TIMER_KEY = 'preparar-reservas';
 const panel = 'grid min-w-0 gap-3 rounded-xl border bg-white p-3';
 
@@ -40,7 +40,7 @@ export default function PrepareReservationsPage() {
   const barcodeInput = useRef<HTMLInputElement>(null);
   const scanInFlight = useRef(false);
   const group = rows.filter((row) => reference && reservationReference(row.reference) === reference);
-  const pendingItems = group.filter((row) => eligible(row) && Number.isSafeInteger(reservationPendingUnits(row)) && reservationPendingUnits(row) > 0);
+  const pendingItems = group.filter(eligible);
   const selection = pendingItems.filter((row) => scannedUnits[row.id] === reservationPendingUnits(row)).map((row) => row.id);
   const query = foldSearchText(filter);
   const matches = query ? rows.filter((row) => eligible(row) &&

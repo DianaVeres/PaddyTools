@@ -18,10 +18,19 @@ export function isDeliveredReservation(status: string) {
   return /^(?:RESERVA )?(?:ENTREGADA|ENTREGADO)(?: (?:ENVIADA|ENVIADO))?$/.test(searchKey(status));
 }
 
-export function canPrepareReservation(status: string, pending: string) {
-  return !isDeliveredReservation(status)
-    && !/ANULAD|CANCELAD|BLOQUEAD/.test(searchKey(status))
-    && (!pending.trim() || Number(pending) > 0);
+type ReservationUnits = { units: string; sentUnits?: string; pending: string; status: string };
+
+export function canPrepareReservation(row: ReservationUnits) {
+  const pending = reservationPendingUnits(row);
+  return !isDeliveredReservation(row.status)
+    && !/ANULAD|CANCELAD|BLOQUEAD/.test(searchKey(row.status))
+    && Number.isSafeInteger(pending) && pending > 0;
+}
+
+export function isStorePickupReservation(value: string) {
+  const observations = searchKey(value);
+  return /\b(?:RECOGIDA|RECOGER|ENTREGA) (?:(?:EN|EN LA) )?TIENDA\b/.test(observations)
+    && !/\b(?:COLEGIO|DOMICILIO)\b/.test(observations);
 }
 
 export function deliveredReservationLabel(labels: string[]) {
@@ -29,6 +38,12 @@ export function deliveredReservationLabel(labels: string[]) {
     ?? labels.find((label) => searchKey(label) === 'RESERVA ENTREGADA ENVIADA');
 }
 
-export function reservationPendingUnits(row: { units: string; sentUnits?: string; pending: string }) {
-  return row.pending.trim() ? Number(row.pending) : Number(row.units) - Number(row.sentUnits ?? 0);
+export function reservationPendingUnits(row: ReservationUnits) {
+  const sent = Number(row.sentUnits ?? 0);
+  const pending = Number(row.pending);
+  if (!row.pending.trim()) return Number(row.units) - sent;
+  // El formulario antiguo guardaba cero pendientes al crear una reserva libre.
+  if (pending === 0 && sent === 0 && ['', 'PARA PREPARAR'].includes(searchKey(row.status)))
+    return Number(row.units);
+  return pending;
 }

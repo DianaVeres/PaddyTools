@@ -2,12 +2,12 @@ import { mondayReservationDelivery } from '@/lib/monday-reservation-delivery';
 import { prepareCatalogBarcode } from '@/lib/preparation-barcode';
 import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
-import { isStorePickupReservation, listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
+import { listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
 import { recordPreparedDispatch } from '@/lib/prepared-dispatch-history';
 import { sessionActor } from '@/lib/session-operator';
 import { getSessionUser } from '@/lib/auth';
 import { lookupMondayRecords } from '@/lib/monday-lookup';
-import { canPrepareReservation, isDeliveredReservation, reservationPendingUnits, reservationReference } from '@/lib/reservation-preparation';
+import { canPrepareReservation, isDeliveredReservation, isStorePickupReservation, reservationPendingUnits, reservationReference } from '@/lib/reservation-preparation';
 
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       if (isDeliveredReservation(row.status)) { updatedIds.push(id); continue; }
       const quantity = reservationPendingUnits(row);
       if (!Number.isSafeInteger(quantity) || quantity <= 0 ||
-        (body.quantities && body.quantities[id] !== quantity) || !canPrepareReservation(row.status, row.pending)) { failedIds.push(id); continue; }
+        (body.quantities && body.quantities[id] !== quantity) || !canPrepareReservation(row)) { failedIds.push(id); continue; }
       try {
         const store = isStorePickupReservation(row.observations);
         const history = recordPreparedDispatch({

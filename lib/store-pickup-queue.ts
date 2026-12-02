@@ -1,6 +1,5 @@
 import { env } from 'cloudflare:workers';
 import type { AppPermission } from '@/lib/module-permissions';
-import { searchKey } from '@/lib/global-search';
 
 export type StorePickupKind = 'pedido' | 'reserva' | 'incidencia';
 export const storePickupPermissions = { pedido: 'pedidos', reserva: 'reservas', incidencia: 'incidencias' } as const satisfies Record<StorePickupKind, AppPermission>;
@@ -13,11 +12,6 @@ export type PendingStorePickup = {
   details: string;
   created_at: number;
   collected_at: number | null;
-};
-
-export const isStorePickupReservation = (value: string) => {
-  const observations = searchKey(value);
-  return /\bRECOGIDA (?:EN )?TIENDA\b/.test(observations) && !/\b(?:COLEGIO|DOMICILIO)\b/.test(observations);
 };
 
 export function queueStorePickup(entry: Omit<PendingStorePickup, 'created_at' | 'collected_at'>) {
