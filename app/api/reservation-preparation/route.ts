@@ -3,6 +3,8 @@ import { prepareCatalogBarcode } from '@/lib/preparation-barcode';
 import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
 import { isStorePickupReservation, listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
+import { recordPreparedDispatch } from '@/lib/prepared-dispatch-history';
+import { sessionActor } from '@/lib/session-operator';
 import { getSessionUser } from '@/lib/auth';
 import { lookupMondayRecords } from '@/lib/monday-lookup';
 import { canPrepareReservation, isDeliveredReservation, reservationPendingUnits, reservationReference } from '@/lib/reservation-preparation';
@@ -51,14 +53,21 @@ export async function POST(request: Request) {
       if (!Number.isSafeInteger(quantity) || quantity <= 0 ||
         (body.quantities && body.quantities[id] !== quantity) || !canPrepareReservation(row.status, row.pending)) { failedIds.push(id); continue; }
       try {
-        if (isStorePickupReservation(row.observations)) {
-          await queueStorePickup({ id: 'reserva:' + id, kind: 'reserva', reference, customer: row.customer,
-            details: [row.articleDescription || row.article || row.code, row.size, quantity + ' uds.'].filter(Boolean).join(' · ') }).run();
+        const store = isStorePickupReservation(row.observations);
+        const history = recordPreparedDispatch({
+          id: 'reserva:' + id, kind: 'reserva', reference, customer: row.customer, units: quantity,
+          pickupId: store ? 'reserva:' + id : undefined,
+          preparedBy: sessionActor(user).displayName, treatment: store ? 'dispatch-store' : 'dispatch-sent',
+        });
+        if (store) {
+          await env.DB.batch([queueStorePickup({ id: 'reserva:' + id, kind: 'reserva', reference, customer: row.customer,
+            details: [row.articleDescription || row.article || row.code, row.size, quantity + ' uds.'].filter(Boolean).join(' · ') }), history]);
           queuedIds.push(id);
           continue;
         }
         delivery ??= await mondayReservationDelivery(token);
         await delivery.deliver(row);
+        await history.run();
         updatedIds.push(id);
       } catch {
         failedIds.push(id);

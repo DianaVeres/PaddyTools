@@ -1,3 +1,6 @@
+import { env } from 'cloudflare:workers';
+import { recordPreparedDispatch } from '@/lib/prepared-dispatch-history';
+import { sessionActor } from '@/lib/session-operator';
 import { incidentRecords } from '@/db/schema';
 import { NextResponse } from 'next/server';
 import { listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
@@ -40,9 +43,16 @@ export async function POST(request: Request) {
     const change = await incidentStatusUpdate({ id: body.id, sent: true }, user, {
       requirePendingShipment: true, shipmentItems: items, shipmentDestination: body.destination === 'store' ? undefined : body.destination,
     });
-    if (change && body.destination === 'store') {
-      await queueStorePickup({ id: 'incidencia:' + body.id, kind: 'incidencia', reference: change.incident.orderNumber,
-        customer: change.incident.customerName, details: items.map((item) => `${item.name} · Talla ${item.size || '—'} · ${item.quantity} uds.`).join('\n') }).run();
+    const history = change && recordPreparedDispatch({
+      id: 'incidencia:' + body.id + ':' + change.incident.updatedAt, kind: 'incidencia',
+      reference: change.incident.orderNumber, customer: change.incident.customerName,
+      units: items.reduce((total, item) => total + item.quantity, 0), preparedBy: sessionActor(user).displayName,
+      pickupId: body.destination === 'store' ? 'incidencia:' + body.id : undefined,
+      treatment: body.destination === 'store' ? 'dispatch-store' : 'dispatch-sent',
+    });
+    if (change && history && body.destination === 'store') {
+      await env.DB.batch([queueStorePickup({ id: 'incidencia:' + body.id, kind: 'incidencia', reference: change.incident.orderNumber,
+        customer: change.incident.customerName, details: items.map((item) => `${item.name} · Talla ${item.size || '—'} · ${item.quantity} uds.`).join('\n') }), history]);
       return NextResponse.json({ queued: true });
     }
     const school = change?.incident.shipmentSchool || change?.incident.school;
@@ -51,6 +61,7 @@ export async function POST(request: Request) {
     const updated = change ? await change.statement.returning({ id: incidentRecords.id }) : [];
     if (!change || !updated.length)
       return NextResponse.json({ error: 'La incidencia ya no está pendiente de envío. Actualiza el listado.' }, { status: 409 });
+    await history?.run();
     return NextResponse.json({ incident: change.incident });
   } catch {
     return NextResponse.json({ error: 'No se pudo confirmar el envío.' }, { status: 502 });

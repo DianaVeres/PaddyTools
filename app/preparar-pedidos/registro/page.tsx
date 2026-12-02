@@ -5,11 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import '../preparar-pedidos.css';
 
-type Row = { orderId: number; orderNumber: string; customerName: string; units: number; products: number;
+type Row = { id: string; kind: 'pedido' | 'reserva' | 'incidencia'; orderNumber: string; customerName: string; units: number; products: number;
   completedByName: string; completedAt: string; archivedAt: string | null; treatment: string; wooStatus: string };
-const empty = { from: '', to: '', query: '' };
+const empty = { from: '', to: '', query: '', kind: '' };
 const date = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Madrid' });
+const kinds = { pedido: 'Pedido', reserva: 'Reserva', incidencia: 'Incidencia' };
 const statuses: Record<string, string> = {
+  'dispatch-prepared': 'Preparado', 'dispatch-sent': 'Enviado',
+  'dispatch-store': 'Disponible en tienda', 'dispatch-collected': 'Recogido en tienda',
   'school-ready': 'Pedido preparado', 'store-ready': 'Disponible en tienda',
   'sent': 'Enviado', 'total-reservation': 'Reserva Total', 'manual-review': 'Revisión manual',
   'manual-home-delivery': 'Pendiente de envío', 'manual-home-reservation': 'Envío con reserva pendiente',
@@ -45,7 +48,7 @@ export default function PreparedOrdersHistory() {
   }, [filters, page]);
 
   return <main className="order-preparation-page min-h-screen">
-    <header className="order-preparation-topbar"><a href="/preparar-pedidos">← Preparar pedidos</a><strong>Registro de pedidos preparados</strong></header>
+    <header className="order-preparation-topbar"><a href="/preparar-pedidos">← Preparar pedidos</a><strong>Registro de preparados</strong></header>
     <div className="order-preparation-shell grid gap-3">
       <form className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-3" onSubmit={(event) => {
         event.preventDefault(); setPage(1); setFilters({ ...draft });
@@ -54,17 +57,26 @@ export default function PreparedOrdersHistory() {
           onChange={(event) => setDraft({ ...draft, from: event.target.value })} /></label>
         <label className="grid gap-1">Hasta<Input type="date" value={draft.to} min={draft.from || undefined}
           onChange={(event) => setDraft({ ...draft, to: event.target.value })} /></label>
-        <label className="grid min-w-0 gap-1">Pedido o cliente<Input type="search" value={draft.query} maxLength={120}
+        <label className="grid min-w-0 gap-1">Referencia o cliente<Input type="search" value={draft.query} maxLength={120}
           onChange={(event) => setDraft({ ...draft, query: event.target.value })} /></label>
+        <label className="grid gap-1">Tipo
+          <select className="h-9 rounded-md border bg-white px-2" value={draft.kind}
+            onChange={(event) => setDraft({ ...draft, kind: event.target.value })}>
+            <option value="">Todos</option>
+            <option value="pedido">Pedidos</option>
+            <option value="reserva">Reservas</option>
+            <option value="incidencia">Incidencias</option>
+          </select>
+        </label>
         <Button type="submit">Buscar</Button>
         <Button type="button" variant="outline" onClick={() => { setDraft(empty); setFilters({ ...empty }); setPage(1); }}>Limpiar</Button>
       </form>
-      <section className="grid gap-2 rounded-xl border bg-white p-3" aria-label="Pedidos preparados">
-        {error ? <p role="alert">{error}</p> : loading ? <p role="status">Cargando pedidos…</p> : !rows.length
-          ? <p>No hay pedidos preparados para esta búsqueda.</p> : rows.map((row) => (
-            <article key={row.orderId} className="grid min-w-0 gap-1 rounded-lg border p-3">
+      <section className="grid gap-2 rounded-xl border bg-white p-3" aria-label="Registro de preparados">
+        {error ? <p role="alert">{error}</p> : loading ? <p role="status">Cargando registro…</p> : !rows.length
+          ? <p>No hay preparaciones para esta búsqueda.</p> : rows.map((row) => (
+            <article key={row.id} className="grid min-w-0 gap-1 rounded-lg border p-3">
               <p className="break-words"><a className="font-semibold underline" href={'/?order=' + encodeURIComponent(row.orderNumber)}>
-                Pedido {row.orderNumber}</a>{row.customerName && ' · ' + row.customerName}</p>
+                {kinds[row.kind]} {row.orderNumber}</a>{row.customerName && ' · ' + row.customerName}</p>
               <p>{date.format(new Date(row.completedAt))} · {row.completedByName || 'Usuario sin indicar'} · {row.units} uds.</p>
               <p>{row.treatment === 'store-ready' && row.archivedAt ? 'Pedido entregado' : statuses[row.treatment] || row.wooStatus}
                 {row.archivedAt && ' · Archivado'}</p>
