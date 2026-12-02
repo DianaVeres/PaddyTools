@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, ScanBarcode } from 'lucide-react';
+import { CalendarDays, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -24,9 +24,6 @@ export function DashboardReservationsMenu({ onOpenReservations, onCreateReservat
       <DropdownMenuContent align="end" className="reservation-menu">
         <DropdownMenuItem onClick={onOpenReservations}>
           <CalendarDays /> Ver reservas
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => window.location.assign('/preparar-reservas')}>
-          <ScanBarcode /> Preparar reservas
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onCreateReservation}>
           <CalendarDays /> Generar reserva
