@@ -74,6 +74,7 @@ export function normalizeMondayItem(item: MondayItem, board: MondayBoard) {
     paid: first('PAGADA'),
     status: first('ESTADO'),
     observations: first('OBSERVACIONES'),
+    podDelivered: first('POD ENTREGADO'),
     endDate: first('FECHA FIN'),
     productionDate: first('FECHA PRODUCCION', 'FECHA PRODUCCIÓN'),
     estimatedProduction: first(

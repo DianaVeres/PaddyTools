@@ -37,6 +37,7 @@ try {
                 columns: [
                   { id: 'sent', title: 'U. ENVIADAS', type: 'numbers' },
                   { id: 'pending', title: 'U. PENDIENTES', type: 'numbers' },
+                  { id: 'pod', title: 'POD ENTREGADO', type: 'status' },
                   { id: 'color_mm455nq5', title: 'Estado', type: 'status',
                     settings_str: JSON.stringify({ labels: { 1: 'ENTREGADO/ENVIADO' } }) },
                 ],
@@ -88,6 +89,9 @@ try {
   assert.deepEqual(delivered.date_mm458zp2, {
     date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date()),
   });
+
+  await delivery.deliver({ id: '789', status: 'ENTREGADO/ENVIADO', units: '3', sentUnits: '3', pending: '0' }, true);
+  assert.deepEqual(delivered, { pod: { label: 'OK' } });
 
   await assert.rejects(
     mondayReservationValues({ school: 'PURISIMA' }, 'TOKEN'),

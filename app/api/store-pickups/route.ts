@@ -8,11 +8,14 @@ import { linkedWooOrderReference } from '@/lib/global-search';
 import { findIncidents } from '@/lib/incident-query';
 import { updateIncidentStatus } from '@/lib/incident-actions';
 import { lookupMondayRecords } from '@/lib/monday-lookup';
-import { reservationReference } from '@/lib/reservation-preparation';
+import { allMondayBoardItems } from '@/lib/monday-client';
+import { MONDAY_BOARDS } from '@/lib/monday-config';
+import { normalizeMondayItem } from '@/lib/monday-mapping';
+import { isStorePickupReservation, reservationReference } from '@/lib/reservation-preparation';
 import { mondayReservationDelivery } from '@/lib/monday-reservation-delivery';
 import { sessionActor } from '@/lib/session-operator';
 import { externalPickupVersion, isPickupSignature, storePickupDate } from '@/lib/store-pickup';
-import { listPendingStorePickups, storePickupPermissions, type PendingStorePickup } from '@/lib/store-pickup-queue';
+import { listPendingStorePickups, queueStorePickup, storePickupPermissions, type PendingStorePickup } from '@/lib/store-pickup-queue';
 import { loadPreparationStatuses, loadStorePickupOrders } from '@/lib/woo-order-preparation';
 
 const error = (message: string, status: number) => NextResponse.json({ error: message }, { status });
@@ -22,16 +25,43 @@ export async function GET(request: Request) {
   if (!user || !Object.values(storePickupPermissions).some((permission) => user.permissions.includes(permission)))
     return error('Sin permiso para gestionar recogidas de tienda.', user ? 403 : 401);
   try {
+    const warnings: string[] = [];
+    const deliveredIds = new Set<string>();
+    const pendingPodIds = new Set<string>();
+    let mondayAvailable = false;
+    if (user.permissions.includes('reservas')) {
+      try {
+        const token = (env as unknown as Record<string, string>).MONDAY_API_TOKEN;
+        if (!token) throw new Error('Monday no está configurado.');
+        const board = MONDAY_BOARDS[0];
+        const entries = (await allMondayBoardItems(board.id, token))
+          .map((item) => normalizeMondayItem(item, board))
+          .filter((row) => isStorePickupReservation(row.observations));
+        const pickups = entries.filter((row) => row.podDelivered.toUpperCase() === 'KO');
+        for (const row of pickups) pendingPodIds.add('reserva:' + row.id);
+        for (const row of entries) if (row.podDelivered.toUpperCase() === 'OK') deliveredIds.add('reserva:' + row.id);
+        for (let offset = 0; offset < pickups.length; offset += 50) {
+          await env.DB.batch(pickups.slice(offset, offset + 50).map((row) => queueStorePickup({
+            id: 'reserva:' + row.id, kind: 'reserva', reference: reservationReference(row.reference),
+            customer: row.customer, source: 'monday-pod',
+            details: [row.article || row.code, row.size, (Number(row.pending) > 0 ? row.pending : row.units) + ' uds.'].filter(Boolean).join(' · '),
+          })));
+        }
+        mondayAvailable = true;
+      } catch {
+        warnings.push('No se pudo consultar POD ENTREGADO en Monday. Se muestran las recogidas ya registradas.');
+      }
+    }
     const groups = new Map<string, { id: string; kind: 'reserva' | 'incidencia'; orderNumber: string; customerName: string; details: string[] }>();
     for (const row of await listPendingStorePickups()) {
-      if (!user.permissions.includes(storePickupPermissions[row.kind])) continue;
+      if (!user.permissions.includes(storePickupPermissions[row.kind]) || deliveredIds.has(row.id) ||
+          (mondayAvailable && row.source === 'monday-pod' && !pendingPodIds.has(row.id))) continue;
       const key = row.kind === 'reserva' ? row.kind + ':' + row.reference : row.id;
       const group = groups.get(key) ?? { id: row.id, kind: row.kind, orderNumber: row.reference, customerName: row.customer, details: [] };
       if (row.details) group.details.push(row.details);
       groups.set(key, group);
     }
     const rows: unknown[] = [...groups.values()];
-    let warning = '';
     if (user.permissions.includes('pedidos')) {
       try {
         const config = env as unknown as Record<string, string>;
@@ -46,10 +76,10 @@ export async function GET(request: Request) {
           details: order.items.map((item) => `${item.name} · ${item.quantity} uds.`),
         })));
       } catch {
-        warning = 'No se pudieron cargar los pedidos de WooCommerce. Las demás recogidas siguen disponibles.';
+        warnings.push('No se pudieron cargar los pedidos de WooCommerce. Las demás recogidas siguen disponibles.');
       }
     }
-    return NextResponse.json({ rows, warning });
+    return NextResponse.json({ rows, warning: warnings.join(' ') });
   } catch {
     return error('No se pudo cargar el registro de recogidas.', 502);
   }
@@ -105,7 +135,10 @@ export async function POST(request: Request) {
         for (const item of group) {
           const reservation = byId.get(item.id.slice('reserva:'.length));
           if (!reservation) throw new Error('No se encontró la reserva en Monday.');
-          await delivery.deliver(reservation);
+          if (!isStorePickupReservation(reservation.observations) ||
+              (item.source === 'monday-pod' && !['OK', 'KO'].includes(reservation.podDelivered.toUpperCase())))
+            throw new Error('La reserva ya no está marcada para recoger en tienda.');
+          if (reservation.podDelivered.toUpperCase() !== 'OK') await delivery.deliver(reservation, true);
         }
       } else {
         const id = row.id.slice('incidencia:'.length);

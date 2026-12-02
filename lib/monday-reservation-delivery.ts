@@ -18,24 +18,32 @@ export async function mondayReservationDelivery(token: string) {
   const pending = columns.find((item) => searchKey(item.title) === 'U PENDIENTES');
   if (!sent || !pending || !['numbers', 'formula'].includes(pending.type))
     throw new Error('No se pudieron identificar las columnas de unidades de Monday.');
+  const pod = columns.find((item) => searchKey(item.title) === 'POD ENTREGADO');
   const endDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date());
-  return { label, async deliver(row: { id: string; status: string; units: string; sentUnits: string; pending: string }) {
-    if (isDeliveredReservation(row.status)) return;
-    const quantity = reservationPendingUnits(row);
-    const previous = row.sentUnits.trim() ? Number(row.sentUnits) : Math.max(0, Number(row.units) - quantity);
-    if (!Number.isSafeInteger(quantity) || quantity <= 0 || !Number.isSafeInteger(previous) || previous < 0 ||
-      !Number.isSafeInteger(previous + quantity))
-      throw new Error('Las unidades de la reserva en Monday no son válidas.');
-    const values = JSON.stringify({
-      [sent.id]: previous + quantity,
-      ...(pending.type === 'numbers' ? { [pending.id]: 0 } : {}),
-      [column]: { label },
-      [MONDAY_RESERVATION_COLUMNS.endDate]: { date: endDate },
-    });
+  return { label, async deliver(row: { id: string; status: string; units: string; sentUnits: string; pending: string }, storePickup = false) {
+    const values: Record<string, unknown> = {};
+    if (storePickup && pod) {
+      if (pod.type === 'status' || pod.type === 'color') values[pod.id] = { label: 'OK' };
+      else if (pod.type === 'dropdown') values[pod.id] = { labels: ['OK'] };
+      else if (pod.type === 'text') values[pod.id] = 'OK';
+      else throw new Error('POD ENTREGADO debe ser una columna de estado, desplegable o texto.');
+    }
+    if (!isDeliveredReservation(row.status)) {
+      const quantity = reservationPendingUnits(row);
+      const previous = row.sentUnits.trim() ? Number(row.sentUnits) : Math.max(0, Number(row.units) - quantity);
+      if (!Number.isSafeInteger(quantity) || quantity <= 0 || !Number.isSafeInteger(previous) || previous < 0 ||
+        !Number.isSafeInteger(previous + quantity))
+        throw new Error('Las unidades de la reserva en Monday no son válidas.');
+      values[sent.id] = previous + quantity;
+      if (pending.type === 'numbers') values[pending.id] = 0;
+      values[column] = { label };
+      values[MONDAY_RESERVATION_COLUMNS.endDate] = { date: endDate };
+    }
+    if (!Object.keys(values).length) return;
     const item = row.id;
     const result = await mondayRequest(
       'mutation ($board:ID!, $item:ID!, $values:JSON!) { change_multiple_column_values(board_id:$board, item_id:$item, column_values:$values, create_labels_if_missing:false) { id } }',
-      { board, item, values }, token,
+      { board, item, values: JSON.stringify(values) }, token,
     ) as { change_multiple_column_values?: { id?: string } };
     if (result.change_multiple_column_values?.id !== item) throw new Error('Actualización no confirmada en Monday.');
   } };

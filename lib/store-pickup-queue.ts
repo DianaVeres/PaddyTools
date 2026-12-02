@@ -12,12 +12,13 @@ export type PendingStorePickup = {
   details: string;
   created_at: number;
   collected_at: number | null;
+  source: string;
 };
 
-export function queueStorePickup(entry: Omit<PendingStorePickup, 'created_at' | 'collected_at'>) {
-  return env.DB.prepare(`INSERT INTO store_pickup_queue (id, kind, reference, customer, details, created_at)
-    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
-    .bind(entry.id, entry.kind, entry.reference, entry.customer, entry.details, Date.now());
+export function queueStorePickup(entry: Omit<PendingStorePickup, 'created_at' | 'collected_at' | 'source'> & { source?: 'monday-pod' }) {
+  return env.DB.prepare(`INSERT INTO store_pickup_queue (id, kind, reference, customer, details, created_at, source)
+    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
+    .bind(entry.id, entry.kind, entry.reference, entry.customer, entry.details, Date.now(), entry.source ?? 'preparation');
 }
 
 export async function listPendingStorePickups() {
