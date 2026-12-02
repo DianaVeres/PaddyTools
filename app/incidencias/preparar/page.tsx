@@ -138,14 +138,14 @@ export default function PrepareIncidentsPage() {
 
   async function finish() {
     if (!selected || busy || !allChecked || !destination) return;
-    if (!window.confirm(`¿Confirmas que se ha enviado la incidencia ${selected.orderNumber}?`)) return;
+    if (!window.confirm(destination === 'store' ? '¿Preparar la incidencia para recoger en tienda?' : `¿Confirmas que se ha enviado la incidencia ${selected.orderNumber}?`)) return;
     setBusy(true);
     setNotice('');
     try {
       const response = await fetch('/api/incident-preparation', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: selected.id, items, destination }),
       });
-      const data = await response.json() as { error?: string; draftWarning?: string };
+      const data = await response.json() as { error?: string; draftWarning?: string; queued?: boolean };
       if (!response.ok) throw new Error(data.error);
       setRows((current) => current.filter((row) => row.id !== selected.id));
       setSelected(null);
@@ -158,7 +158,7 @@ export default function PrepareIncidentsPage() {
         cancelAutomaticWork(timerKey);
         timingWarning = ' No se pudo registrar la medición en KPIs.';
       }
-      setNotice(`Incidencia ${selected.orderNumber} marcada como enviada.` + timingWarning + (data.draftWarning || ''));
+      setNotice((data.queued ? `Incidencia ${selected.orderNumber} preparada para recoger en tienda.` : `Incidencia ${selected.orderNumber} marcada como enviada.`) + timingWarning + (data.draftWarning || ''));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo confirmar el envío.');
     } finally { setBusy(false); }
@@ -276,10 +276,11 @@ export default function PrepareIncidentsPage() {
           <select className="rounded border p-2" value={destination} disabled={busy} onChange={(event) => setDestination(event.target.value)}>
             <option value="">Selecciona el destino</option>
             {(selected.shipmentSchool || selected.school) && <option value="school">Colegio · {selected.shipmentSchool || selected.school}</option>}
+            <option value="store">Recoger en tienda</option>
             <option value="other">Domicilio u otro destino</option>
           </select>
         </label>
-        <Button type="button" disabled={busy || !allChecked || !destination} onClick={() => void finish()}>Confirmar envío</Button>
+        <Button type="button" disabled={busy || !allChecked || !destination} onClick={() => void finish()}>{destination === 'store' ? 'Preparar para recoger' : 'Confirmar envío'}</Button>
       </section>}
       <section className="grid gap-2">
         <h2 className="font-bold">Pendientes de envío ({matches.length})</h2>

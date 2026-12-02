@@ -48,7 +48,15 @@ export default function PrepareReservationsPage() {
   async function load() {
     setLoading(true);
     setNotice('');
-    try { setRows(await fetchReservations()); }
+    try {
+      const [reservations, pending] = await Promise.all([
+        fetchReservations(), fetch('/api/reservation-preparation?pendingStore=1', { cache: 'no-store' }),
+      ]);
+      if (!pending.ok) throw new Error('No se pudieron consultar las reservas preparadas para tienda.');
+      const { ids } = await pending.json() as { ids: string[] };
+      const queued = new Set(ids);
+      setRows(reservations.filter((row) => !queued.has(row.id)));
+    }
     catch (error) { setNotice(error instanceof Error ? error.message : 'No se pudo cargar Monday.'); }
     finally { setLoading(false); }
   }
@@ -119,15 +127,16 @@ export default function PrepareReservationsPage() {
         body: JSON.stringify({ reference, ids: selection }),
       });
       const data = await response.json() as {
-        error?: string; updatedIds: string[]; failedIds: string[]; draftFailures?: string[]; status: string;
+        error?: string; updatedIds: string[]; queuedIds?: string[]; failedIds: string[]; draftFailures?: string[]; status: string;
       };
       if (!response.ok) throw new Error(data.error || 'No se pudo actualizar Monday.');
-      setRows((current) => current.map((row) =>
+      const queued = new Set(data.queuedIds ?? []);
+      setRows((current) => current.filter((row) => !queued.has(row.id)).map((row) =>
         data.updatedIds.includes(row.id) ? { ...row, status: data.status } : row,
       ));
       setSelection(data.failedIds);
       let timingWarning = '';
-      const completed = group.filter((row) => data.updatedIds.includes(row.id) && eligible(row));
+      const completed = group.filter((row) => (data.updatedIds.includes(row.id) || queued.has(row.id)) && eligible(row));
       if (completed.length) {
         try {
           await completeAutomaticWork(TIMER_KEY, {
@@ -143,7 +152,7 @@ export default function PrepareReservationsPage() {
       }
       setNotice((data.failedIds.length
         ? `Actualizadas en Monday: ${data.updatedIds.length}. Pendientes de reintentar: ${data.failedIds.length}.`
-        : `Prendas actualizadas en Monday: ${data.updatedIds.length}.`) + timingWarning + (data.draftFailures?.length ? ' No se pudo actualizar algún borrador de PackingList.' : ''));
+        : `Prendas actualizadas en Monday: ${data.updatedIds.length}.`) + (queued.size ? ` Preparadas para recoger en tienda: ${queued.size}.` : '') + timingWarning + (data.draftFailures?.length ? ' No se pudo actualizar algún borrador de PackingList.' : ''));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo preparar la reserva.');
     } finally {

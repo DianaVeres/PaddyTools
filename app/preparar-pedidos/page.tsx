@@ -25,7 +25,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
-import { StorePickupDialog } from '@/components/order-preparation/store-pickup-dialog';
 import { CustomerMessageDialog } from '@/components/dashboard/customer-message-dialog';
 import {
   createDeliveryEmailDraft,
@@ -114,7 +113,6 @@ export default function PrepararPedidosPage() {
   const [timerStarted, setTimerStarted] = useState('');
   const [finishing, setFinishing] = useState(false);
   const [finalizedToday, setFinalizedToday] = useState(0);
-  const [pickupOrder, setPickupOrder] = useState<PreparedOrder | null>(null);
   const [preparedToday, setPreparedToday] = useState<PreparedOrder[]>([]);
   const [finishMessage, setFinishMessage] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -336,7 +334,7 @@ export default function PrepararPedidosPage() {
       setOrders((current) =>
         current.filter((order) => order.id !== selectedOrder.id),
       );
-      setPreparedToday((current) => [completion, ...current]);
+      if (completion.treatment !== 'store-ready') setPreparedToday((current) => [completion, ...current]);
       setFinalizedToday((current) => current + 1);
       window.localStorage.removeItem(
         `paddytools:preparation:${selectedOrder.id}`,
@@ -565,6 +563,7 @@ export default function PrepararPedidosPage() {
           data-expanded={headerExpanded}
         >
           <div id="kpi-timer-slot" className="kpi-timer-slot" />
+          <a href="/recogidas-tienda">Recogidas en tienda</a>
           <Button variant="outline" onClick={() => window.location.assign('/')}>
             <ArrowLeft /> Gestión unificada
           </Button>
@@ -913,9 +912,6 @@ export default function PrepararPedidosPage() {
                       ? 'Reabriendo…'
                       : 'Volver a abrir'}
                   </Button>}
-                  {order.treatment === 'store-ready' && (
-                    <Button type="button" disabled={reopeningOrderId !== null} onClick={() => setPickupOrder(order)}>Recoger</Button>
-                  )}
                   {canArchivePreparedOrder(order.treatment) && (
                     <Button type="button" variant="outline" disabled={archivingOrderId !== null || reopeningOrderId !== null}
                       onClick={() => void archivePreparedOrder(order)}>
@@ -958,10 +954,6 @@ export default function PrepararPedidosPage() {
           onClose={() => setCameraOpen(false)}
         />
       )}
-      {pickupOrder && <StorePickupDialog order={pickupOrder} onClose={() => setPickupOrder(null)} onSaved={() => {
-        setPreparedToday((current) => current.filter((order) => order.orderId !== pickupOrder.orderId));
-        setFinishMessage(`Recogida del pedido #${pickupOrder.orderNumber} guardada en Notas.`);
-      }} />}
       <CustomerMessageDialog
         open={Boolean(shippingDraft)}
         draft={shippingDraft}

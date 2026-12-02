@@ -1,4 +1,6 @@
 import { Mail, MessageSquarePlus, Phone, RefreshCw, Trash2 } from 'lucide-react';
+import { PickupSignatureImage } from '@/components/pickup-signature-image';
+import { readPickupSignature } from '@/lib/store-pickup';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDashboardDate as fmt } from '@/components/dashboard/common';
@@ -97,7 +99,7 @@ export function ReservationNotesCard({
                   </b>
                   <span className="note-head-actions">
                     <time>{fmt(note.createdAt)}</time>
-                    <button
+                    {!note.pickupSignature && <button
                       type="button"
                       className="note-delete"
                       onClick={() => onDelete(note)}
@@ -110,10 +112,11 @@ export function ReservationNotesCard({
                       ) : (
                         <Trash2 />
                       )}
-                    </button>
+                    </button>}
                   </span>
                 </div>
                 <p>{note.content}</p>
+                {note.pickupSignature && <PickupSignatureImage signature={readPickupSignature(note.pickupSignature) || []} className="mt-2 aspect-[30/11] w-full max-w-md rounded-lg border bg-white" />}
                 {note.authorName && <small>Por {note.authorName}</small>}
               </div>
             </article>

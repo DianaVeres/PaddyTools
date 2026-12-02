@@ -66,7 +66,7 @@ export function DashboardHeader({
         >
           <BarChart3 /> KPIs
         </Button>}
-        {modules.filter((module) => ['pedidos', 'incidencias'].includes(module.permissions[0])).map((module) => (
+        {modules.filter((module) => (module.href === '/recogidas-tienda' || ['pedidos', 'incidencias'].includes(module.permissions[0] ?? ''))).map((module) => (
           <DashboardModuleLink key={module.href} module={module} />
         ))}
         {sessionUser?.permissions.includes('woocommerce') && <Button
@@ -76,7 +76,7 @@ export function DashboardHeader({
         >
           <Store /> WooCommerce
         </Button>}
-        {modules.filter((module) => !['pedidos', 'incidencias'].includes(module.permissions[0])).map((module) => (
+        {modules.filter((module) => !(module.href === '/recogidas-tienda' || ['pedidos', 'incidencias'].includes(module.permissions[0] ?? ''))).map((module) => (
           <DashboardModuleLink key={module.href} module={module} />
         ))}
         {sessionUser?.permissions.includes('fichas') && <Button

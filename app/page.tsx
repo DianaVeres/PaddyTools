@@ -619,7 +619,7 @@ export default function Home() {
   async function saveOrderNote() {
     const noteReference =
       order?.number ||
-      mondayRecords.find((record) => record.kind === 'reserva')?.reference;
+      mondayRecords.find((record) => record.kind === 'reserva')?.reference || incident?.orderNumber;
     const content = normalizeOrderNoteContent(noteDraft);
     if (!noteReference || !content) {
       setSaved('Escribe una nota antes de guardarla.');
@@ -645,7 +645,7 @@ export default function Home() {
   async function deleteOrderNote(note: OrderNote) {
     const noteReference =
       order?.number ||
-      mondayRecords.find((record) => record.kind === 'reserva')?.reference;
+      mondayRecords.find((record) => record.kind === 'reserva')?.reference || incident?.orderNumber;
     if (!noteReference || noteDeletingId) return;
     if (!window.confirm('¿Eliminar esta nota de PaddyTools?')) return;
     setNoteDeletingId(note.id);
@@ -670,10 +670,10 @@ export default function Home() {
   useEffect(() => {
     const noteReference =
       order?.number ||
-      mondayRecords.find((record) => record.kind === 'reserva')?.reference;
+      mondayRecords.find((record) => record.kind === 'reserva')?.reference || incident?.orderNumber;
     if (noteReference) void loadOrderNotes(noteReference);
     else setOrderNotes([]);
-  }, [order?.number, mondayRecords]);
+  }, [order?.number, mondayRecords, incident?.orderNumber]);
   useEffect(() => {
     if (!mondayUpdateIds) {
       setMondayUpdates([]);
