@@ -1,4 +1,4 @@
-import { canReadTechnicalSheets, hasTechnicalOnlyAccess } from './technical-sheet-access';
+import { canReadTechnicalSheets, hasTechnicalOnlyAccess, usesDashboardPermissions } from './technical-sheet-access';
 
 export const PERMISSIONS = [
   ['detalle', 'Consulta global', 'Buscar pedidos y clientes'],
@@ -13,6 +13,7 @@ export const PERMISSIONS = [
   ['inventarios', 'Inventarios', 'Realizar recuentos de almacén'],
   ['hotline', 'Hotline', 'Gestionar contactos y respuestas'],
   ['woocommerce', 'WooCommerce', 'Abrir el panel de WooCommerce'],
+  ['fabricacion', 'Orden de fabricación', 'Crear órdenes y consultar el Registro de Órdenes'],
 ] as const;
 
 export type AppPermission = typeof PERMISSIONS[number][0];
@@ -27,8 +28,11 @@ export function parsePermissions(value: string | null, email: string): AppPermis
   try { stored = JSON.parse(value ?? 'null'); } catch { return []; }
   if (!Array.isArray(stored)) return [];
   const explicit = stored.includes('paddytools-v2');
-  if (hasTechnicalOnlyAccess(email))
-    return !explicit || stored.includes('fichas') ? ['fichas'] : [];
+  if (hasTechnicalOnlyAccess(email) && (!usesDashboardPermissions(email) || !explicit)) {
+    const permissions: AppPermission[] = !explicit || stored.includes('fichas') ? ['fichas'] : [];
+    if (explicit && stored.includes('fabricacion')) permissions.push('fabricacion');
+    return permissions;
+  }
   return APP_PERMISSIONS.filter((key) => stored.includes(key) ||
     (!explicit && (addedDefaults.includes(key) || (key === 'fichas' && canReadTechnicalSheets(email)))));
 }
@@ -52,6 +56,7 @@ export function moduleForPath(pathname: string): AppPermission | undefined {
     inventarios: ['/inventarios', '/api/inventories'],
     hotline: ['/hotline', '/api/hotline'],
     woocommerce: ['/api/woocommerce-admin'],
+    fabricacion: ['/orden-fabricacion', '/api/manufacturing-orders'],
   };
   return APP_PERMISSIONS.find((key) => groups[key].some((prefix) => path === prefix || path.startsWith(prefix + '/')));
 }

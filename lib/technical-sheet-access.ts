@@ -4,6 +4,10 @@ const technicalOnlyUsers = new Set([
   'ricardo@paddy.es',
 ]);
 
+export function usesDashboardPermissions(email?: string) {
+  return email?.trim().toLowerCase() === 'martatortajada@paddy.es';
+}
+
 export function hasTechnicalOnlyAccess(email?: string) {
   return technicalOnlyUsers.has(email?.trim().toLowerCase() ?? '');
 }

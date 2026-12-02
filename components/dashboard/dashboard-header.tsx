@@ -59,6 +59,12 @@ export function DashboardHeader({
       </Button>
       <div id="kpi-timer-slot" className="kpi-timer-slot" />
       <div id="dashboard-top-actions" className="top-actions">
+        {sessionUser?.permissions.includes('fabricacion') && (
+          <Button type="button" className="action-button" variant="outline"
+            onClick={() => window.location.assign('/orden-fabricacion')}>
+            <ClipboardList /> Orden de fabricación
+          </Button>
+        )}
         {sessionUser?.permissions.includes('kpis') && <Button
           className="action-button kpis"
           variant="outline"

@@ -6,6 +6,22 @@ import {
   text,
 } from 'drizzle-orm/sqlite-core';
 
+export const manufacturingOrders = sqliteTable('manufacturing_orders', {
+  id: text('id').primaryKey(),
+  orderNumber: text('order_number').notNull(),
+  article: text('article').notNull(),
+  garment: text('garment'),
+  customer: text('customer'),
+  payload: text('payload').notNull(),
+  imageData: text('image_data'),
+  mondayItemId: text('monday_item_id'),
+  createdBy: text('created_by'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [
+  index('idx_manufacturing_orders_number').on(table.orderNumber),
+  index('idx_manufacturing_orders_created').on(table.createdAt),
+]);
+
 // Drizzle describe las tablas con TypeScript. Después genera/ejecuta SQL para D1.
 
 export const records = sqliteTable(
