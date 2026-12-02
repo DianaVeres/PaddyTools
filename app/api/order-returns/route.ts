@@ -11,7 +11,7 @@ import { incidentStatusUpdate } from '@/lib/incident-actions';
 import { MONDAY_RESERVATION_OPTIONS } from '@/lib/monday-config';
 import { reservationSchoolFromArticle } from '@/lib/reservation-prefill';
 import { normalizeOrderNoteReference } from '@/lib/order-note';
-import { returnOrderReference, returnReceivedNote } from '@/lib/order-return';
+import { returnIncidentItemIds, returnOrderReference, returnReceivedNote } from '@/lib/order-return';
 import { listReceivedReturns } from '@/lib/received-returns';
 import { loadWooOrderDetail } from '@/lib/woo-order-detail';
 
@@ -53,6 +53,7 @@ export async function GET(request: NextRequest) {
     const history = canMarkIncident && request.nextUrl.searchParams.get('statusOnly') !== '1' ? await orderIncidents(detail.number) : null;
     return NextResponse.json({
       detail: { id: detail.id, number: detail.number, items: detail.items, returnAttended: detail.returnAttended },
+      incidentItemIds: returnIncidentItemIds(detail.items, history?.incidents ?? []),
       canMarkIncident, hasIncident: Boolean(history?.incidents.length),
       canCreateIncident: user.permissions.includes('incidencias'),
       pickups: (history?.pickups ?? []).map(({ id, incidentText, pickupDetails }) => ({ id, incidentText, pickupDetails })),

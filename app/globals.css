@@ -188,10 +188,18 @@ a {
 .action-button {
   height: 40px;
 }
-.action-button.incident {
+.action-button.incident,
+.return-item-with-incident {
   background: #fff4ed;
+  border-color: #fed7bd;
+}
+.action-button.incident {
+  border-width: 1px;
+  border-style: solid;
+}
+.action-button.incident,
+.return-item-with-incident > span {
   color: #b94711;
-  border: 1px solid #fed7bd;
 }
 .action-button.incident:hover {
   background: #ffeadc;
