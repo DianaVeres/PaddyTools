@@ -74,4 +74,14 @@ for (const method of ['Envío gratuito Valencia y Comunidad Valenciana', 'vía E
   assert.equal(preparationRoute(method, true, true).targetStatusName, 'Reserva Total');
   assert.equal(preparedTreatment({ shippingMethod: method, hasReservation: false, treatment: 'manual-review' }), 'manual-home-delivery');
 }
+const mixedOrder = [
+  { sku: '3/5516L/GRIS VIGORE/10', size: '10', quantity: 4 },
+  { sku: '3/6516L/AZUL MARINO/10', size: '10', quantity: 1 },
+  { sku: '3/6516L/AZUL MARINO/8', size: '8', quantity: 2 },
+];
+const reservedShirts = [{ code: '5516L', size: 'T.10', quantity: 2 }];
+const fullyReserved = isTotalPreparationReservation(mixedOrder, reservedShirts);
+assert.equal(fullyReserved, false);
+assert.equal(preparationRoute('Envío Valencia y Comunidad Valenciana', true, fullyReserved).treatment, 'manual-home-reservation');
+assert.throws(() => isTotalPreparationReservation(mixedOrder, [{ ...reservedShirts[0], code: '5516' }]));
 console.log('Enrutado de pedidos preparados verificado.');

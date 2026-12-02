@@ -4,7 +4,7 @@ export function reservationBarcodeMatches(
   row: { code: string; size: string },
   product: { article: string; size: string },
 ) {
-  const article = (value: string) => foldSearchText(value.replace(/^\d+\/(?=\d+\/)/, '').split('/')[0]);
+  const article = (value: string) => foldSearchText(value.trim().replace(/^\d+\/(?=\d+[a-z]*\/)/i, '').split('/')[0]);
   const size = (value: string) => foldSearchText(value.replace(/^\s*(?:talla\s+|t\.\s*|t\s*(?=\d))/i, ''));
   return Boolean(row.code && row.size && product.article && product.size &&
     article(row.code) === article(product.article) && size(row.size) === size(product.size));
