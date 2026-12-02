@@ -145,7 +145,7 @@ export default function PrepareIncidentsPage() {
       const response = await fetch('/api/incident-preparation', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: selected.id, items, destination }),
       });
-      const data = await response.json() as { error?: string; draftWarning?: string; queued?: boolean };
+      const data = await response.json() as { error?: string; queued?: boolean };
       if (!response.ok) throw new Error(data.error);
       setRows((current) => current.filter((row) => row.id !== selected.id));
       setSelected(null);
@@ -158,7 +158,7 @@ export default function PrepareIncidentsPage() {
         cancelAutomaticWork(timerKey);
         timingWarning = ' No se pudo registrar la medición en KPIs.';
       }
-      setNotice((data.queued ? `Incidencia ${selected.orderNumber} preparada para recoger en tienda.` : `Incidencia ${selected.orderNumber} marcada como enviada.`) + timingWarning + (data.draftWarning || ''));
+      setNotice((data.queued ? `Incidencia ${selected.orderNumber} preparada para recoger en tienda.` : `Incidencia ${selected.orderNumber} marcada como enviada.`) + timingWarning);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo confirmar el envío.');
     } finally { setBusy(false); }

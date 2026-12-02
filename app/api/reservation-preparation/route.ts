@@ -2,8 +2,6 @@ import { mondayReservationDelivery } from '@/lib/monday-reservation-delivery';
 import { prepareCatalogBarcode } from '@/lib/preparation-barcode';
 import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
-import { addSchoolPackingReference, reservationCollege } from '@/lib/school-packing-drafts';
-import { sessionActor } from '@/lib/session-operator';
 import { isStorePickupReservation, listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
 import { getSessionUser } from '@/lib/auth';
 import { lookupMondayRecords } from '@/lib/monday-lookup';
@@ -64,16 +62,7 @@ export async function POST(request: Request) {
         failedIds.push(id);
       }
     }
-    const draftFailures: string[] = [];
-    for (const id of updatedIds) {
-      const row = byId.get(id)!;
-      const school = reservationCollege(row.observations, row.school);
-      if (!school) continue;
-      try {
-        await addSchoolPackingReference({ sourceId: 'reserva:' + id, reference, school, actor: sessionActor(user) });
-      } catch { draftFailures.push(id); }
-    }
-    return NextResponse.json({ updatedIds, queuedIds, failedIds, draftFailures, status: delivery?.label || 'Reserva Entregada / Enviada' });
+    return NextResponse.json({ updatedIds, queuedIds, failedIds, status: delivery?.label || 'Reserva Entregada / Enviada' });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'No se pudo preparar la reserva.' }, { status: 502 });
   }

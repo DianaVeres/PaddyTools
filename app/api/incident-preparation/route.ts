@@ -1,8 +1,6 @@
 import { incidentRecords } from '@/db/schema';
 import { NextResponse } from 'next/server';
 import { listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
-import { addSchoolPackingReference } from '@/lib/school-packing-drafts';
-import { sessionActor } from '@/lib/session-operator';
 import { getSessionUser } from '@/lib/auth';
 import { incidentStatusUpdate } from '@/lib/incident-actions';
 import { validatedShipmentItems } from '@/lib/incident-preparation';
@@ -53,16 +51,7 @@ export async function POST(request: Request) {
     const updated = change ? await change.statement.returning({ id: incidentRecords.id }) : [];
     if (!change || !updated.length)
       return NextResponse.json({ error: 'La incidencia ya no está pendiente de envío. Actualiza el listado.' }, { status: 409 });
-    let draftWarning = '';
-    if (body.destination === 'school' && school) {
-      try {
-        await addSchoolPackingReference({ sourceId: 'incidencia:' + body.id, reference: change.incident.orderNumber,
-          school, actor: sessionActor(user) });
-      } catch {
-        draftWarning = ' No se pudo actualizar el borrador de PackingList.';
-      }
-    }
-    return NextResponse.json({ incident: change.incident, draftWarning });
+    return NextResponse.json({ incident: change.incident });
   } catch {
     return NextResponse.json({ error: 'No se pudo confirmar el envío.' }, { status: 502 });
   }

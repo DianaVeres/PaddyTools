@@ -4,7 +4,6 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { inventoryCatalog, orderPreparationCompletions } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
-import { addSchoolPackingReference, preparationCollege } from '@/lib/school-packing-drafts';
 import { sessionActor } from '@/lib/session-operator';
 import { buildReservationNote, buildShippingNote } from '@/lib/delivery-message';
 import {
@@ -259,17 +258,8 @@ export async function POST(request: NextRequest) {
         target: orderPreparationCompletions.orderId,
         set: completion,
       });
-    let draftWarning = '';
-    if (route.treatment === 'school-ready') {
-      try {
-        await addSchoolPackingReference({ sourceId: 'pedido:' + orderId, reference: orderNumber,
-          school: preparationCollege(order.shippingMethod, order.school), actor: sessionActor(user) });
-      } catch {
-        draftWarning = ' No se pudo actualizar el borrador de PackingList.';
-      }
-    }
     return NextResponse.json(
-      { completion, routingMessage: route.message + draftWarning },
+      { completion, routingMessage: route.message },
       { status: 201 },
     );
   } catch (error) {

@@ -133,12 +133,6 @@ export async function loadStorePickupOrders(config: Record<string, string>, stat
   return (await loadOrdersWithPreparationStatus(status, config)).orders;
 }
 
-export async function loadSchoolReadyPackingOrders(config: Record<string, string>) {
-  const status = wooStatusSlugByName(await loadPreparationStatuses(config), 'Pedido preparado');
-  if (!status) throw new Error('No se encontró el estado Pedido preparado en WooCommerce.');
-  return (await loadOrdersWithPreparationStatus(status, config)).orders;
-}
-
 async function loadOrdersWithPreparationStatus(status: string, config: Record<string, string>) {
   const path = `orders?status=${encodeURIComponent(status)}&per_page=100&orderby=date&order=asc`;
   const firstResponse = await wooFetch(`${path}&page=1`, config);
