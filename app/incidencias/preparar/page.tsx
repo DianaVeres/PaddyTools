@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { PreparationNavigation, registerCatalogPreparationScan, PreparationProduct, PreparationScanner, PreparationScanAlert } from '@/components/order-preparation/preparation-products';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,7 +26,7 @@ export default function PrepareIncidentsPage() {
   const [items, setItems] = useState<IncidentShipmentItem[]>([]);
   const [manual, setManual] = useState({ name: '', code: '', size: '', quantity: '1' });
   const nextItemId = useRef(0);
-  const [checked, setChecked] = useState<number[]>([]);
+  const [scanAlert, setScanAlert] = useState<{ title: string; message: string } | null>(null);
   const [counts, setCounts] = useState<Record<number, number>>({});
   const [barcode, setBarcode] = useState('');
   const [carrier, setCarrier] = useState<'viaxpress' | 'dhl'>('viaxpress');
@@ -36,6 +37,7 @@ export default function PrepareIncidentsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const scanInFlight = useRef(false);
   const barcodeInput = useRef<HTMLInputElement>(null);
   const detail = useRef<HTMLElement>(null);
 
@@ -58,11 +60,15 @@ export default function PrepareIncidentsPage() {
   }
 
   useEffect(() => { void load(); }, []);
-  useEffect(() => { if (selected) detail.current?.scrollIntoView({ block: 'start' }); }, [selected]);
+  useEffect(() => {
+    if (!selected) return;
+    barcodeInput.current?.focus({ preventScroll: true });
+    detail.current?.scrollIntoView({ block: 'start' });
+  }, [selected]);
 
   const hasPlannedShipment = Boolean(selected?.shipmentItems?.length);
   const orderItems = incidentPreparationItems(selected?.products ?? []);
-  const allChecked = items.length > 0 && items.every((item) => checked.includes(item.id) && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 1000);
+  const allChecked = items.length > 0 && items.every((item) => counts[item.id] === item.quantity && item.quantity >= 1 && item.quantity <= 1000);
   const query = foldSearchText(filter);
   const matches = rows.filter((row) => !query || [
     row.orderNumber, row.customerName, row.shipmentSchool || row.school, row.incidentText,
@@ -79,7 +85,7 @@ export default function PrepareIncidentsPage() {
     setItems(shipment);
     nextItemId.current = shipment.length ? Math.max(...shipment.map((item) => item.id)) + 1 : 0;
     setManual({ name: '', code: '', size: '', quantity: '1' });
-    setChecked([]);
+    setScanAlert(null);
     setCounts({});
     setTracking('');
     setDestination('');
@@ -105,32 +111,31 @@ export default function PrepareIncidentsPage() {
     ], row.orderNumber, 'ESCANEAR INCIDENCIA').catch(() => setNotice('No se pudo abrir la etiqueta.'));
   }
 
-  function addItem(item: Omit<IncidentShipmentItem, 'id'>, mark = false) {
+  function addItem(item: Omit<IncidentShipmentItem, 'id'>) {
     if (items.length >= 100) return;
     const id = nextItemId.current++;
     setItems((current) => [...current, { ...item, id }]);
-    if (mark) setChecked((current) => [...current, id]);
+  }
+
+  function setPrepared(id: number, count: number) {
+    setCounts((current) => ({ ...current, [id]: count }));
   }
 
   async function scanProduct(value: string) {
-    if (!selected || !value.trim() || busy) return;
+    if (!selected || !value.trim() || busy || scanInFlight.current || scanAlert) return;
+    scanInFlight.current = true;
     setBusy(true);
     setBarcode('');
     try {
-      const response = await fetch('/api/incident-preparation?barcode=' + encodeURIComponent(value), { cache: 'no-store' });
-      const product = await response.json() as { article: string; size: string; error?: string };
-      if (!response.ok) throw new Error(product.error);
-      const candidates = items.filter((item) => !checked.includes(item.id) && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 1000 && reservationBarcodeMatches(item, product));
-      if (candidates.length !== 1)
-        throw new Error(candidates.length ? 'Hay varias líneas para ese código. Marca la que corresponda manualmente.' : 'La prenda o talla no coincide con las líneas pendientes.');
-      const item = candidates[0];
-      const count = (counts[item.id] ?? 0) + 1;
-      setCounts((current) => ({ ...current, [item.id]: count }));
-      if (count === item.quantity) setChecked((current) => [...current, item.id]);
-      setNotice(`${item.name} · ${count}/${item.quantity} unidades leídas.`);
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'No se pudo leer el código.');
+      const result = await registerCatalogPreparationScan(
+        '/api/incident-preparation', value, items, reservationBarcodeMatches,
+        (item) => item.quantity - (counts[item.id] ?? 0),
+        'La prenda o la talla no coincide con este envío.',
+      );
+      if ('item' in result) setPrepared(result.item.id, (counts[result.item.id] ?? 0) + 1);
+      else setScanAlert(result);
     } finally {
+      scanInFlight.current = false;
       setBusy(false);
       requestAnimationFrame(() => barcodeInput.current?.focus());
     }
@@ -152,7 +157,7 @@ export default function PrepareIncidentsPage() {
       let timingWarning = '';
       try {
         await completeAutomaticWork(timerKey, {
-          orders: 1, products: items.filter((item) => checked.includes(item.id)).reduce((sum, item) => sum + item.quantity, 0),
+          orders: 1, products: items.reduce((sum, item) => sum + item.quantity, 0),
         });
       } catch {
         cancelAutomaticWork(timerKey);
@@ -173,6 +178,7 @@ export default function PrepareIncidentsPage() {
       <a href="/incidencias">← Incidencias</a><strong>Preparar incidencias</strong>
     </header>
     <div className="order-preparation-shell grid gap-3">
+      <PreparationNavigation current="incidencias" />
       <section className={panel}>
         <label className="grid gap-1">Referencia, artículo, cliente o colegio
           <Input value={filter} onChange={(event) => setFilter(event.target.value)} />
@@ -211,51 +217,37 @@ export default function PrepareIncidentsPage() {
               event.preventDefault();
               const quantity = Number(manual.quantity);
               if (!manual.name.trim() || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) return;
-              addItem({ name: manual.name.trim(), code: manual.code.trim(), size: manual.size.trim(), quantity }, true);
+              addItem({ name: manual.name.trim(), code: manual.code.trim(), size: manual.size.trim(), quantity });
               setManual({ name: '', code: '', size: '', quantity: '1' });
             }}>
               <label>Prenda<Input required maxLength={220} value={manual.name} onChange={(event) => setManual({ ...manual, name: event.target.value })} /></label>
               <label>Código (opcional)<Input maxLength={100} value={manual.code} onChange={(event) => setManual({ ...manual, code: event.target.value })} /></label>
               <label>Talla<Input maxLength={50} value={manual.size} onChange={(event) => setManual({ ...manual, size: event.target.value })} /></label>
               <label>Unidades<Input required type="number" min={1} max={1000} value={manual.quantity} onChange={(event) => setManual({ ...manual, quantity: event.target.value })} /></label>
-              <Button type="submit" disabled={busy || items.length >= 100}>Añadir y marcar</Button>
+              <Button type="submit" disabled={busy || items.length >= 100}>Añadir prenda</Button>
             </form>
           </details>}
         </div>
         {items.length > 0 && <>
-          <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto]" onSubmit={(event) => { event.preventDefault(); void scanProduct(barcode); }}>
-            <Input ref={barcodeInput} aria-label="Código de barras de la prenda" placeholder="Código de barras de la prenda" value={barcode}
-              disabled={busy} onChange={(event) => setBarcode(event.target.value)} />
-            <Button type="submit" disabled={busy || !barcode.trim()}>Añadir lectura</Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setCamera('product')}>Escanear prenda</Button>
-          </form>
-          <fieldset disabled={busy} className="grid gap-2">
-            <legend>Comprueba las prendas con el lector o márcalas a mano.</legend>
-            {items.map((item) => <div key={item.id} className="grid min-w-0 gap-2 rounded-lg border p-3"><label className="flex min-w-0 items-start gap-2">
-              <input type="checkbox" checked={checked.includes(item.id)} onChange={(event) => {
-                const marked = event.target.checked;
-                setChecked((current) => marked ? [...current, item.id] : current.filter((id) => id !== item.id));
-                if (!marked) setCounts((current) => ({ ...current, [item.id]: 0 }));
-              }} />
-              <span className="min-w-0 break-words"><b>{checked.includes(item.id) ? 'Comprobada' : 'Marcar a mano'}</b><br />{item.name}{item.code && ' · ' + item.code} · Talla {item.size || '—'} · {item.quantity} uds.
-                {counts[item.id] > 0 && <> · Leídas {counts[item.id]}/{item.quantity}</>}
-              </span>
-            </label>
-              {!hasPlannedShipment && <><label className="flex flex-wrap items-center gap-2">Unidades a enviar
-                <Input type="number" className="w-24" min={1} max={1000} value={item.quantity || ''}
-                  onChange={(event) => {
-                    const quantity = Number(event.target.value);
+          <PreparationScanner inputRef={barcodeInput} value={barcode} onChange={setBarcode}
+            onScan={(code) => void scanProduct(code)} onCamera={() => setCamera('product')} disabled={busy || Boolean(scanAlert)} />
+          <div className="preparation-product-list">
+            {items.map((item) => <PreparationProduct key={item.id} name={item.name} code={item.code}
+              size={item.size} quantity={item.quantity} prepared={counts[item.id] ?? 0}
+              disabled={busy || Boolean(scanAlert)} onChange={(count) => setPrepared(item.id, count)}
+              actions={!hasPlannedShipment && <>
+                <label>Unidades a enviar <Input type="number" className="w-24" min={1} max={1000}
+                  disabled={busy} value={item.quantity} onChange={(event) => {
+                    const quantity = event.target.valueAsNumber;
+                    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000) return;
                     setItems((current) => current.map((line) => line.id === item.id ? { ...line, quantity } : line));
-                    setChecked((current) => current.filter((id) => id !== item.id));
-                    setCounts((current) => ({ ...current, [item.id]: 0 }));
-                  }} />
-              </label>
-              <Button type="button" variant="outline" className="w-fit" onClick={() => {
-                setItems((current) => current.filter((line) => line.id !== item.id));
-                setChecked((current) => current.filter((id) => id !== item.id));
-              }}>Quitar del envío</Button></>}
-            </div>)}
-          </fieldset>
+                    setPrepared(item.id, 0);
+                  }} /></label>
+                <Button type="button" variant="outline" disabled={busy} onClick={() =>
+                  setItems((current) => current.filter((line) => line.id !== item.id))
+                }>Quitar del envío</Button>
+              </>} />)}
+          </div>
         </>}
         {!items.length && <p>Añade las prendas indicadas en la incidencia para preparar el envío.</p>}
         <Button type="button" variant="outline" onClick={() => setShowNotice(!showNotice)}>{showNotice ? 'Ocultar aviso' : 'Preparar aviso de envío a domicilio'}</Button>
@@ -293,6 +285,10 @@ export default function PrepareIncidentsPage() {
         ))}
       </section>
     </div>
+    {scanAlert && <PreparationScanAlert {...scanAlert} onClose={() => {
+      setScanAlert(null);
+      requestAnimationFrame(() => barcodeInput.current?.focus());
+    }} />}
     {camera && <BarcodeCameraScanner target={camera} onClose={() => setCamera(null)} onScan={(code) => {
       if (camera === 'incident') openReference(code);
       else if (camera === 'product') void scanProduct(code);

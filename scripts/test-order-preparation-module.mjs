@@ -7,6 +7,7 @@ const read = (path) => readFileSync(resolve(root, path), 'utf8');
 const header = read('components/dashboard/dashboard-header.tsx');
 const home = read('app/page.tsx');
 const page = read('app/preparar-pedidos/page.tsx');
+const products = read('components/order-preparation/preparation-products.tsx');
 const route = read('app/api/order-preparation/route.ts');
 const woo = read('lib/woo-order-preparation.ts');
 const catalog = read('lib/order-preparation-catalog.ts');
@@ -75,11 +76,11 @@ assert.ok(
   'debe avisar si el producto no pertenece al pedido',
 );
 assert.ok(
-  page.includes("event.key !== 'Enter' && event.key !== 'Tab'"),
+  products.includes("event.key !== 'Enter' && event.key !== 'Tab'"),
   'la PDA debe admitir Enter y Tab',
 );
 assert.ok(
-  page.includes("remaining === 0 ? 'complete' : 'incomplete'"),
+  products.includes("remaining === 0 ? 'complete' : 'incomplete'"),
   'debe distinguir productos completos e incompletos',
 );
 assert.ok(
@@ -113,12 +114,12 @@ assert.ok(
   'falta el botón para finalizar el pedido',
 );
 assert.ok(
-  page.includes('updatePreparedUnits(item, completed + 1)') &&
-    page.includes('updatePreparedUnits(item, completed - 1)'),
+  products.includes('onChange(prepared + 1)') &&
+    products.includes('onChange(prepared - 1)'),
   'debe permitir sumar y restar manualmente unidades preparadas',
 );
 assert.ok(
-  page.includes('Sumar una unidad de') && page.includes('Restar una unidad de'),
+  products.includes('Sumar una unidad de') && products.includes('Restar una unidad de'),
   'los controles manuales deben ser accesibles',
 );
 assert.ok(
@@ -151,14 +152,14 @@ assert.ok(
   'el aviso al cliente debe permitir confirmar el cambio a Enviado',
 );
 assert.ok(
-  page.includes('<small>preparadas</small>'),
+  products.includes('<small>preparadas</small>'),
   'el conteo debe representar unidades preparadas, escaneadas o manuales',
 );
 assert.ok(
   page.includes("method: 'POST'") && page.includes('preparedToday.map'),
   'los pedidos finalizados deben guardarse y aparecer en Preparados',
 );
-assert.ok(page.includes('Escanear con cámara'), 'falta el lector para móviles');
+assert.ok(products.includes('Escanear con cámara'), 'falta el lector para móviles');
 assert.ok(
   camera.includes('BrowserMultiFormatReader'),
   'la cámara debe leer códigos de barras, no solo QR',
@@ -253,3 +254,10 @@ assert.ok(
 assert.ok(woo.includes('line_items'), 'la consulta debe incluir los productos');
 
 console.log('Módulo Preparar pedidos verificado.');
+
+for (const path of ['app/preparar-reservas/page.tsx', 'app/incidencias/preparar/page.tsx']) {
+  const view = read(path);
+  for (const component of ['PreparationScanner', 'PreparationProduct', 'PreparationScanAlert']) {
+    assert.ok(view.includes('<' + component + ' '), path + ' debe usar ' + component);
+  }
+}

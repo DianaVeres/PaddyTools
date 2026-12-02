@@ -2,7 +2,6 @@
 
 import {
   FormEvent,
-  KeyboardEvent,
   useEffect,
   useMemo,
   useRef,
@@ -14,16 +13,14 @@ import {
   CheckCircle2,
   ClipboardList,
   PackageCheck,
-  Minus,
-  Plus,
   RefreshCw,
   Archive,
   RotateCcw,
   ScanLine,
-  ScanBarcode,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PreparationNavigation, PreparationProduct, PreparationScanner, PreparationScanAlert } from '@/components/order-preparation/preparation-products';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
 import { CustomerMessageDialog } from '@/components/dashboard/customer-message-dialog';
 import {
@@ -241,12 +238,6 @@ export default function PrepararPedidosPage() {
   function registerCameraScan(code: string) {
     setCameraOpen(false);
     registerScan(code);
-  }
-
-  function handleScanKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== 'Enter' && event.key !== 'Tab') return;
-    event.preventDefault();
-    registerScan(scanCode);
   }
 
   function createReservation(item: PreparationItem, units: number) {
@@ -594,6 +585,7 @@ export default function PrepararPedidosPage() {
       </section>
 
       <section className="order-preparation-shell">
+        <PreparationNavigation current="pedidos" />
         {preparedToday.length > 0 && (
           <a className="prepared-orders-jump" href="#pedidos-finalizados">
             Ver finalizados y sus avisos
@@ -667,108 +659,18 @@ export default function PrepararPedidosPage() {
                 {finishing ? 'Finalizando…' : 'Finalizar pedido'}
               </Button>
             </div>
-            <div className="preparation-scanner">
-              <label htmlFor="product-barcode">
-                <ScanLine />
-                <span>
-                  <b>Escanear productos</b>
-                  <small>Lee cada código con el botón SCAN de la PDA.</small>
-                </span>
-              </label>
-              <Input
-                ref={scanInputRef}
-                id="product-barcode"
-                value={scanCode}
-                onChange={(event) => setScanCode(event.target.value)}
-                onKeyDown={handleScanKey}
-                placeholder="Código de barras"
-                autoComplete="off"
-                inputMode="numeric"
-              />
-              <Button
-                onClick={() => registerScan(scanCode)}
-                disabled={!scanCode.trim()}
-              >
-                Añadir
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="camera-scan-button"
-                onClick={() => setCameraOpen(true)}
-              >
-                <ScanBarcode /> Escanear con cámara
-              </Button>
-            </div>
+            <PreparationScanner inputRef={scanInputRef} value={scanCode} onChange={setScanCode}
+              onScan={registerScan} onCamera={() => setCameraOpen(true)} />
             <div className="preparation-product-list">
               {selectedOrder.items.map((item) => {
                 const completed = selectedCounts[item.id] || 0;
-                const remaining = Math.max(0, item.quantity - completed);
-                return (
-                  <article
-                    key={item.id}
-                    className={remaining === 0 ? 'complete' : 'incomplete'}
-                  >
-                    <div>
-                      <b>{item.name}</b>
-                      <small>
-                        {item.sku} · Talla {item.size}
-                      </small>
-                    </div>
-                    <div className="preparation-product-progress">
-                      <div className="preparation-quantity">
-                        <span>
-                          <b>{remaining}</b>
-                          <small>pendientes</small>
-                        </span>
-                        <span>
-                          <b>
-                            {completed}/{item.quantity}
-                          </b>
-                          <small>preparadas</small>
-                        </span>
-                      </div>
-                      <div
-                        className="manual-preparation-controls"
-                        aria-label={`Ajustar unidades preparadas de ${item.name}`}
-                      >
-                        <Button
-                          type="button"
-                          variant="outline"
-                          aria-label={`Restar una unidad de ${item.name}`}
-                          title="Restar una unidad preparada"
-                          disabled={completed === 0}
-                          onClick={() =>
-                            updatePreparedUnits(item, completed - 1)
-                          }
-                        >
-                          <Minus />
-                        </Button>
-                        <b>{completed}</b>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          aria-label={`Sumar una unidad de ${item.name}`}
-                          title="Sumar una unidad preparada"
-                          disabled={completed >= item.quantity}
-                          onClick={() =>
-                            updatePreparedUnits(item, completed + 1)
-                          }
-                        >
-                          <Plus />
-                        </Button>
-                      </div>
-                      {remaining > 0 && (
-                        <Button
-                          variant="outline"
-                          onClick={() => createReservation(item, remaining)}
-                        >
-                          <CalendarDays /> Generar reserva
-                        </Button>
-                      )}
-                    </div>
-                  </article>
-                );
+                const remaining = item.quantity - completed;
+                return <PreparationProduct key={item.id} name={item.name} code={item.sku}
+                  size={item.size} quantity={item.quantity} prepared={completed}
+                  onChange={(count) => updatePreparedUnits(item, count)}
+                  actions={remaining > 0 && <Button variant="outline" onClick={() => createReservation(item, remaining)}>
+                    <CalendarDays /> Generar reserva
+                  </Button>} />;
               })}
             </div>
           </section>
@@ -928,27 +830,9 @@ export default function PrepararPedidosPage() {
           <p className="order-preparation-success">{finishMessage}</p>
         )}
       </section>
-      {scanAlert && (
-        <div
-          className="preparation-alert"
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="scan-alert-title"
-        >
-          <div>
-            <ScanLine />
-            <h2 id="scan-alert-title">{scanAlert}</h2>
-            <p>
-              {scanAlert === 'PRODUCTO ERRONEO'
-                ? 'El código escaneado no pertenece a este pedido.'
-                : 'Ya se han escaneado todas las unidades solicitadas de este producto.'}
-            </p>
-            <Button autoFocus onClick={closeScanAlert}>
-              OK
-            </Button>
-          </div>
-        </div>
-      )}
+      {scanAlert && <PreparationScanAlert title={scanAlert} onClose={closeScanAlert}
+        message={scanAlert === 'PRODUCTO ERRONEO' ? 'El código escaneado no pertenece a este pedido.'
+          : 'Ya se han preparado todas las unidades solicitadas de este producto.'} />}
       {cameraOpen && (
         <BarcodeCameraScanner
           onScan={registerCameraScan}
