@@ -496,7 +496,8 @@
     const solvedInput = document.getElementById(solvedId);
     const actions = solvedInput?.closest('.actions');
     if (!actions || document.getElementById(requiredId)) return;
-    actions.insertAdjacentHTML('beforebegin', `<div class="actions"><label class="check"><input type="checkbox" id="${requiredId}"> Requiere envío</label>${sentExists ? '' : `<label class="check"><input type="checkbox" id="${sentId}"> Enviado</label>`}</div>`);
+    const before = solvedId === 'solved' ? document.getElementById('incidentDescription') || actions : actions;
+    before.insertAdjacentHTML('beforebegin', `<div class="actions"><label class="check"><input type="checkbox" id="${requiredId}"> Requiere envío</label>${sentExists ? '' : `<label class="check"><input type="checkbox" id="${sentId}"> Enviado</label>`}</div>`);
   };
   addResolutionControls('solved', 'shippingRequired', 'sent');
   addResolutionControls('storeSolved', 'storeShippingRequired', 'storeSent', true);
@@ -590,13 +591,13 @@
     const schoolId = (prefix || 'order') + 'ShipmentSchool';
     section.innerHTML = `<label for="${schoolId}">Colegio</label><select id="${schoolId}"></select>
       <label style="margin-top:12px">Productos para enviar</label><div class="product-picker"></div>
-      <label style="margin-top:12px">Observaciones<textarea maxlength="1000"></textarea></label>
+      ${prefix ? '<label style="margin-top:12px">Observaciones<textarea maxlength="1000"></textarea></label>' : ''}
       <details style="margin-top:8px"><summary>Añadir prenda a mano</summary>
         <label>Prenda<input type="text" maxlength="220"></label>
         <label>Código (opcional)<input type="text" maxlength="100"></label>
         <button type="button">Añadir a la lista</button></details>`;
     required.closest('.actions').after(section);
-    const panel = { section, school: section.querySelector('select'), rows: section.querySelector('.product-picker'),
+    const panel = { section, notes: section.querySelector('textarea'), school: section.querySelector('select'), rows: section.querySelector('.product-picker'),
       products: [], loadId: 0, schoolLoadId: 0, chosenSchool: '' };
     shipmentPanels[prefix] = panel;
     panel.school.onchange = () => {
@@ -640,7 +641,7 @@
     panel.loadId++;
     panel.schoolLoadId++;
     panel.chosenSchool = text(row?.shipment_school);
-    panel.section.querySelector('textarea').value = text(row?.shipment_notes);
+    if (panel.notes) panel.notes.value = text(row?.shipment_notes);
     shipmentRows(panel, orderShipmentProducts(row), Array.isArray(row?.shipment_items) ? row.shipment_items : []);
   }
 
@@ -653,7 +654,7 @@
       return false;
     }
     record.shipment_school = panel.school.value;
-    record.shipment_notes = panel.section.querySelector('textarea').value.trim();
+    if (panel.notes) record.shipment_notes = panel.notes.value.trim();
     record.shipment_items = items;
     return true;
   }
