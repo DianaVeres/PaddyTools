@@ -564,6 +564,7 @@ export default function PrepararPedidosPage() {
         >
           <div id="kpi-timer-slot" className="kpi-timer-slot" />
           <a href="/recogidas-tienda">Recogidas en tienda</a>
+          <a href="/preparar-pedidos/registro">Registro de preparados</a>
           <Button variant="outline" onClick={() => window.location.assign('/')}>
             <ArrowLeft /> Gestión unificada
           </Button>
