@@ -15,9 +15,10 @@ export type PendingStorePickup = {
   source: string;
 };
 
-export function queueStorePickup(entry: Omit<PendingStorePickup, 'created_at' | 'collected_at' | 'source'> & { source?: 'monday-pod' }) {
+export function queueStorePickup(entry: Omit<PendingStorePickup, 'created_at' | 'collected_at' | 'source'> & { source?: 'monday-pod' | 'incident-form' }) {
   return env.DB.prepare(`INSERT INTO store_pickup_queue (id, kind, reference, customer, details, created_at, source)
-    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
+    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET reference = excluded.reference, customer = excluded.customer, details = excluded.details
+    WHERE store_pickup_queue.source = 'incident-form' AND excluded.source = 'incident-form' AND store_pickup_queue.collected_at IS NULL`)
     .bind(entry.id, entry.kind, entry.reference, entry.customer, entry.details, Date.now(), entry.source ?? 'preparation');
 }
 

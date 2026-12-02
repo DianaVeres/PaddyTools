@@ -32,7 +32,7 @@ export function incidentResolutionFromRecord(
   return {
     pickupRequired: Boolean(Number(record.pickup_school)),
     pickupReceived: Boolean(Number(record.pickup_received)),
-    shippingRequired: Boolean(Number(record.shipping_required)),
+    shippingRequired: Boolean(Number(record.shipping_required) || Number(record.store_pickup)),
     sent: Boolean(Number(record.sent)),
   };
 }

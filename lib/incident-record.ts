@@ -13,6 +13,7 @@ export type IncidentRecord = {
   incidentDate: string;
   solved: boolean;
   shippingRequired: boolean;
+  storePickup?: boolean;
   sent: boolean;
   solvedAt: string;
   updatedAt: string;

@@ -1,3 +1,5 @@
+import { env } from 'cloudflare:workers';
+import { queueStorePickup } from '@/lib/store-pickup-queue';
 import { eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { incidentRecords } from '@/db/schema';
@@ -92,6 +94,8 @@ export async function prepareIncidentWrite(
     throw new IncidentPermissionError(
       'Solo Rocío o Administración pueden crear Incidencias nuestras.',
     );
+  if (Number(saved.store_pickup) && Number(saved.shipping_required))
+    throw new IncidentValidationError('Elige recogida en tienda o envío para la incidencia.');
   const solved = resolvedIncidentState(
     incidentResolutionFromRecord(saved),
     Boolean(Number(saved.solved)),
@@ -151,6 +155,16 @@ export async function saveIncident(
   options: { allowManual?: boolean; actor?: AuthUser | null } = {},
 ) {
   const { statement, result } = await prepareIncidentWrite(incoming, options);
-  await statement;
+  const incident = result.incident;
+  const pickupId = 'incidencia:' + incident.id;
+  const queueChange = incident.storePickup && !incident.sent
+    ? queueStorePickup({
+        id: pickupId, kind: 'incidencia', reference: incident.orderNumber,
+        customer: incident.customerName, details: incident.incidentText, source: 'incident-form',
+      })
+    : env.DB.prepare("DELETE FROM store_pickup_queue WHERE id = ? AND source = 'incident-form' AND collected_at IS NULL")
+        .bind(pickupId);
+  const write = statement.toSQL();
+  await env.DB.batch([env.DB.prepare(write.sql).bind(...write.params), queueChange]);
   return result;
 }
