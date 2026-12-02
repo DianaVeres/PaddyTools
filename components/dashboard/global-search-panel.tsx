@@ -1,6 +1,6 @@
 import { DashboardReservationsMenu } from './dashboard-reservations-menu';
 import type { FormEvent } from 'react';
-import { AlertTriangle, PackageCheck, Search, Shirt, Truck, X } from 'lucide-react';
+import { AlertTriangle, PackageCheck, Search, Truck, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDashboardDate as fmt } from '@/components/dashboard/common';
@@ -21,7 +21,6 @@ export function GlobalSearchPanel({
   onSelectOrder,
   onSelectIncident,
   onOpenPackingList,
-  onOpenPickups,
   onOpenShipping,
   onOpenIncidents,
 }: {
@@ -37,7 +36,6 @@ export function GlobalSearchPanel({
   onSelectOrder: (match: OrderSearchMatch) => void;
   onSelectIncident: (match: Incident) => void;
   onOpenPackingList: () => void;
-  onOpenPickups: () => void;
   onOpenShipping: () => void;
   onOpenIncidents: () => void;
 }) {
@@ -76,9 +74,6 @@ export function GlobalSearchPanel({
         <nav className="search-quick-actions" aria-label="Accesos de gestión">
           {permissions?.includes('packing') && <Button variant="outline" onClick={onOpenPackingList}>
             <PackageCheck /> PackingList
-          </Button>}
-          {permissions?.includes('recogidas') && <Button variant="outline" onClick={onOpenPickups}>
-            <Shirt /> Recogidas
           </Button>}
           {permissions?.includes('envios') && <Button variant="outline" onClick={onOpenShipping}>
             <Truck /> ¿Envío?

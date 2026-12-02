@@ -1266,7 +1266,6 @@ export default function Home() {
           void search(undefined, match.orderNumber, match.id);
         }}
         onOpenPackingList={() => window.location.assign('/packing-list')}
-        onOpenPickups={() => void openRegistry('recogidas')}
         onOpenShipping={openShipping}
         onOpenIncidents={() => window.location.assign('/incidencias')}
       />
