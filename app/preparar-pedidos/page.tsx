@@ -588,26 +588,27 @@ export default function PrepararPedidosPage() {
           </a>
         )}
         <div className="order-preparation-columns">
-          <article>
+          <article className="order-preparation-card">
             <ClipboardList />
             <div>
               <span>POR PREPARAR</span>
               <strong>{orders.length} pedidos pendientes</strong>
             </div>
           </article>
-          <article>
+          <article className="order-preparation-card">
             <CheckCircle2 />
             <div>
               <span>PREPARADOS</span>
               <strong>{finalizedToday} finalizados hoy</strong>
             </div>
           </article>
-          <article>
-            <Button variant="outline" nativeButton={false} render={<a href="/preparar-pedidos/registro" />}
-              className="w-full whitespace-normal">
-              <ClipboardList /> Registro de preparados
-            </Button>
-          </article>
+          <a className="order-preparation-card order-preparation-card-link" href="/preparar-pedidos/registro">
+            <Archive aria-hidden="true" />
+            <div>
+              <span>REGISTRO DE PREPARADOS</span>
+              <strong>Ver historial</strong>
+            </div>
+          </a>
         </div>
 
         {selectedOrder ? (

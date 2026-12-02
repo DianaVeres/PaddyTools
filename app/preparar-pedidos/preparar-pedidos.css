@@ -55,7 +55,7 @@
   background: linear-gradient(110deg, #102d4c, #12636c);
 }
 .order-preparation-search > div > span,
-.order-preparation-columns article span {
+.order-preparation-columns .order-preparation-card span {
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.15em;
@@ -102,7 +102,7 @@
   gap: 16px;
   margin-top: 0;
 }
-.order-preparation-columns article {
+.order-preparation-columns .order-preparation-card {
   min-height: 96px;
   display: flex;
   align-items: center;
@@ -112,7 +112,19 @@
   border-radius: 18px;
   background: #fff;
 }
-.order-preparation-columns article > svg {
+.order-preparation-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+.order-preparation-card-link:hover {
+  border-color: #176b9a;
+}
+.order-preparation-card-link:focus-visible {
+  outline: 2px solid #176b9a;
+  outline-offset: 3px;
+}
+.order-preparation-columns .order-preparation-card > svg {
+  flex-shrink: 0;
   width: 40px;
   height: 40px;
   padding: 9px;
@@ -121,19 +133,19 @@
   background: #e7f2f8;
   color: #176b9a;
 }
-.order-preparation-columns article:nth-child(2) > svg {
+.order-preparation-columns .order-preparation-card:nth-child(2) > svg {
   background: #e4f5eb;
   color: #198754;
 }
-.order-preparation-columns article div {
+.order-preparation-columns .order-preparation-card div {
   display: grid;
   align-content: start;
   gap: 7px;
 }
-.order-preparation-columns article strong {
+.order-preparation-columns .order-preparation-card strong {
   font-size: 18px;
 }
-.order-preparation-columns article span {
+.order-preparation-columns .order-preparation-card span {
   color: #517087;
 }
 @media (max-width: 900px) {
@@ -146,7 +158,7 @@
   .order-preparation-columns {
     grid-template-columns: 1fr;
   }
-  .order-preparation-columns article {
+  .order-preparation-columns .order-preparation-card {
     min-height: 0;
   }
 }
@@ -218,16 +230,16 @@
   .order-preparation-columns {
     gap: 6px;
   }
-  .order-preparation-columns article {
+  .order-preparation-columns .order-preparation-card {
     padding: 8px 10px;
     gap: 8px;
   }
-  .order-preparation-columns article > svg {
+  .order-preparation-columns .order-preparation-card > svg {
     width: 18px;
     height: 18px;
     padding: 6px;
   }
-  .order-preparation-columns article strong {
+  .order-preparation-columns .order-preparation-card strong {
     font-size: 14px;
   }
 }
