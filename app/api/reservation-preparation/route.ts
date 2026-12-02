@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import { isStorePickupReservation, listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
 import { getSessionUser } from '@/lib/auth';
 import { lookupMondayRecords } from '@/lib/monday-lookup';
-import { canPrepareReservation, isDeliveredReservation, reservationReference } from '@/lib/reservation-preparation';
+import { canPrepareReservation, isDeliveredReservation, reservationPendingUnits, reservationReference } from '@/lib/reservation-preparation';
 
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const token = (env as unknown as Record<string, string>).MONDAY_API_TOKEN;
   if (!token) return NextResponse.json({ error: 'Monday no está configurado.' }, { status: 503 });
   try {
-    const body = await request.json() as { reference?: string; ids?: unknown };
+    const body = await request.json() as { reference?: string; ids?: unknown; quantities?: Record<string, number> };
     const reference = typeof body.reference === 'string' ? reservationReference(body.reference) : '';
     const ids = Array.isArray(body.ids) ? [...new Set(body.ids)] : [];
     if (!reference || reference.length > 80 || !ids.length || ids.length > 100 ||
@@ -47,16 +47,18 @@ export async function POST(request: Request) {
     for (const id of ids as string[]) {
       const row = byId.get(id)!;
       if (isDeliveredReservation(row.status)) { updatedIds.push(id); continue; }
-      if (!canPrepareReservation(row.status, row.pending)) { failedIds.push(id); continue; }
+      const quantity = reservationPendingUnits(row);
+      if (!Number.isSafeInteger(quantity) || quantity <= 0 ||
+        (body.quantities && body.quantities[id] !== quantity) || !canPrepareReservation(row.status, row.pending)) { failedIds.push(id); continue; }
       try {
         if (isStorePickupReservation(row.observations)) {
           await queueStorePickup({ id: 'reserva:' + id, kind: 'reserva', reference, customer: row.customer,
-            details: [row.articleDescription || row.article || row.code, row.size, (row.pending || row.units) + ' uds.'].filter(Boolean).join(' · ') }).run();
+            details: [row.articleDescription || row.article || row.code, row.size, quantity + ' uds.'].filter(Boolean).join(' · ') }).run();
           queuedIds.push(id);
           continue;
         }
         delivery ??= await mondayReservationDelivery(token);
-        await delivery.deliver(id);
+        await delivery.deliver(row);
         updatedIds.push(id);
       } catch {
         failedIds.push(id);

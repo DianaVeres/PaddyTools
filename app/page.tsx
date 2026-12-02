@@ -798,11 +798,11 @@ export default function Home() {
       size: existing?.size || prefill?.size || '',
       units: Number(existing?.units || prefill?.units) || 1,
       sentUnits: Number(existing?.sentUnits) || 0,
-      pending: Number(existing?.pending || prefill?.units) || 0,
+      pending: existing ? Number(existing.pending) || 0 : Number(prefill?.units) || 1,
       paid: existing?.paid || 'SÍ',
       observations:
         existing?.observations || prefill?.observations || 'ENTREGA COLEGIO',
-      status: existing?.status || prefill?.status || 'PARA PREPARAR',
+      status: existing?.status || '',
       endDate: existing?.endDate || '',
       productionDate: existing?.productionDate || '',
       estimatedProduction: existing?.estimatedProduction || '',

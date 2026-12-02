@@ -25,6 +25,10 @@ export function canPrepareReservation(status: string, pending: string) {
 }
 
 export function deliveredReservationLabel(labels: string[]) {
-  return labels.find((label) => searchKey(label) === 'RESERVA ENTREGADA ENVIADA')
-    ?? labels.find((label) => searchKey(label) === 'ENTREGADO ENVIADO');
+  return labels.find((label) => searchKey(label) === 'ENTREGADO ENVIADO')
+    ?? labels.find((label) => searchKey(label) === 'RESERVA ENTREGADA ENVIADA');
+}
+
+export function reservationPendingUnits(row: { units: string; sentUnits?: string; pending: string }) {
+  return row.pending.trim() ? Number(row.pending) : Number(row.units) - Number(row.sentUnits ?? 0);
 }

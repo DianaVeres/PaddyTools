@@ -258,7 +258,6 @@ export default function PrepararPedidosPage() {
         observations: reservationObservationFromShippingMethod(
           selectedOrder.shippingMethod,
         ),
-        status: 'PARA PREPARAR',
         returnTo: `/preparar-pedidos?order=${encodeURIComponent(selectedOrder.number)}`,
       }),
     );

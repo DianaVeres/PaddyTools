@@ -8,6 +8,7 @@ import type {
 } from '@/lib/dashboard-types';
 
 type ReservationDetailsSectionProps = {
+  editing: boolean;
   draft: ReservationDraft;
   options: ReservationOptions | null;
   articles: ReservationOptions['articles'];
@@ -15,6 +16,7 @@ type ReservationDetailsSectionProps = {
 };
 
 export function ReservationDetailsSection({
+  editing,
   draft,
   options,
   articles,
@@ -62,14 +64,18 @@ export function ReservationDetailsSection({
           type="number"
           min={1}
           value={draft.units}
-          onChange={(event) => update({ units: Number(event.target.value) })}
+          onChange={(event) => {
+            const units = Number(event.target.value);
+            update(editing ? { units } : { units, pending: units });
+          }}
         />
       </Field>
       <Field label="U. enviadas">
         <Input
           type="number"
           min={0}
-          value={draft.sentUnits}
+          value={editing ? draft.sentUnits : 0}
+          readOnly={!editing}
           onChange={(event) =>
             update({ sentUnits: Number(event.target.value) })
           }
@@ -79,7 +85,8 @@ export function ReservationDetailsSection({
         <Input
           type="number"
           min={0}
-          value={draft.pending}
+          value={editing ? draft.pending : draft.units}
+          readOnly={!editing}
           onChange={(event) => update({ pending: Number(event.target.value) })}
         />
       </Field>
@@ -106,7 +113,8 @@ export function ReservationDetailsSection({
       </Field>
       <Field label="Estado">
         <select
-          value={draft.status}
+          value={editing ? draft.status : ""}
+          disabled={!editing}
           onChange={(event) => update({ status: event.target.value })}
         >
           <option value="">Sin estado</option>
@@ -118,7 +126,8 @@ export function ReservationDetailsSection({
       <Field label="Fecha fin">
         <Input
           type="date"
-          value={draft.endDate}
+          value={editing ? draft.endDate : ""}
+          readOnly={!editing}
           onChange={(event) => update({ endDate: event.target.value })}
         />
       </Field>

@@ -157,7 +157,11 @@ export async function createMondayReservation(
   body: Record<string, unknown>,
   token: string,
 ) {
-  const values = await mondayReservationValues(body, token);
+  const units = Number(body.units);
+  if (!Number.isSafeInteger(units) || units < 1) throw new Error('Indica un número entero de unidades mayor que cero.');
+  const values = await mondayReservationValues({
+    ...body, units, sentUnits: 0, pending: units, status: '', endDate: '',
+  }, token);
   const result = (await mondayRequest(
     `mutation ($board:ID!,$name:String!,$values:JSON!){create_item(board_id:$board,item_name:$name,column_values:$values){id}}`,
     {

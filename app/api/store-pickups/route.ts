@@ -7,6 +7,8 @@ import { getSessionUser } from '@/lib/auth';
 import { linkedWooOrderReference } from '@/lib/global-search';
 import { findIncidents } from '@/lib/incident-query';
 import { updateIncidentStatus } from '@/lib/incident-actions';
+import { lookupMondayRecords } from '@/lib/monday-lookup';
+import { reservationReference } from '@/lib/reservation-preparation';
 import { mondayReservationDelivery } from '@/lib/monday-reservation-delivery';
 import { sessionActor } from '@/lib/session-operator';
 import { externalPickupVersion, isPickupSignature, storePickupDate } from '@/lib/store-pickup';
@@ -97,7 +99,14 @@ export async function POST(request: Request) {
         const token = (env as unknown as Record<string, string>).MONDAY_API_TOKEN;
         if (!token) throw new Error('Monday no está configurado.');
         const delivery = await mondayReservationDelivery(token);
-        for (const item of group) await delivery.deliver(item.id.slice('reserva:'.length));
+        const reservations = await lookupMondayRecords(row.reference, token);
+        const byId = new Map(reservations.filter((item) => item.kind === 'reserva' &&
+          reservationReference(item.reference) === reservationReference(row.reference)).map((item) => [item.id, item]));
+        for (const item of group) {
+          const reservation = byId.get(item.id.slice('reserva:'.length));
+          if (!reservation) throw new Error('No se encontró la reserva en Monday.');
+          await delivery.deliver(reservation);
+        }
       } else {
         const id = row.id.slice('incidencia:'.length);
         const { incident } = await findIncidents(id, '');

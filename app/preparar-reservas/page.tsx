@@ -12,12 +12,11 @@ import { buildShippingNote } from '@/lib/delivery-message';
 import { foldSearchText } from '@/lib/global-search';
 import { beginAutomaticWork, cancelAutomaticWork, completeAutomaticWork, readAutomaticWork } from '@/lib/kpi-auto-timer';
 import { printStandaloneLabel } from '@/lib/label-print';
-import { canPrepareReservation, reservationBarcodeMatches, reservationReference } from '@/lib/reservation-preparation';
+import { canPrepareReservation, reservationBarcodeMatches, reservationPendingUnits, reservationReference } from '@/lib/reservation-preparation';
 import '../preparar-pedidos/preparar-pedidos.css';
 
 const article = (row: Reservation) => row.articleDescription || row.article || row.code;
 const eligible = (row: Reservation) => canPrepareReservation(row.status, row.pending);
-const unitsToPrepare = (row: Reservation) => Number(row.pending.trim() || row.units);
 const TIMER_KEY = 'preparar-reservas';
 const panel = 'grid min-w-0 gap-3 rounded-xl border bg-white p-3';
 
@@ -41,8 +40,8 @@ export default function PrepareReservationsPage() {
   const barcodeInput = useRef<HTMLInputElement>(null);
   const scanInFlight = useRef(false);
   const group = rows.filter((row) => reference && reservationReference(row.reference) === reference);
-  const pendingItems = group.filter((row) => eligible(row) && Number.isSafeInteger(unitsToPrepare(row)) && unitsToPrepare(row) > 0);
-  const selection = pendingItems.filter((row) => scannedUnits[row.id] === unitsToPrepare(row)).map((row) => row.id);
+  const pendingItems = group.filter((row) => eligible(row) && Number.isSafeInteger(reservationPendingUnits(row)) && reservationPendingUnits(row) > 0);
+  const selection = pendingItems.filter((row) => scannedUnits[row.id] === reservationPendingUnits(row)).map((row) => row.id);
   const query = foldSearchText(filter);
   const matches = query ? rows.filter((row) => eligible(row) &&
     [row.reference, row.code].some((value) => foldSearchText(value).includes(query))) : [];
@@ -102,7 +101,7 @@ export default function PrepareReservationsPage() {
     try {
       const result = await registerCatalogPreparationScan(
         '/api/reservation-preparation', value, pendingItems, reservationBarcodeMatches,
-        (item) => unitsToPrepare(item) - (scannedUnits[item.id] ?? 0),
+        (item) => reservationPendingUnits(item) - (scannedUnits[item.id] ?? 0),
         'La prenda o la talla no coincide con esta reserva.',
       );
       if ('item' in result) setPrepared(result.item.id, (scannedUnits[result.item.id] ?? 0) + 1);
@@ -123,7 +122,7 @@ export default function PrepareReservationsPage() {
       const response = await fetch('/api/reservation-preparation', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ reference, ids: selection }),
+        body: JSON.stringify({ reference, ids: selection, quantities: scannedUnits }),
       });
       const data = await response.json() as {
         error?: string; updatedIds: string[]; queuedIds?: string[]; failedIds: string[]; status: string;
@@ -142,7 +141,7 @@ export default function PrepareReservationsPage() {
         try {
           await completeAutomaticWork(TIMER_KEY, {
             orders: 1,
-            products: completed.reduce((sum, row) => sum + (unitsToPrepare(row) || 0), 0),
+            products: completed.reduce((sum, row) => sum + (reservationPendingUnits(row) || 0), 0),
           });
         } catch {
           cancelAutomaticWork(TIMER_KEY);
@@ -199,7 +198,7 @@ export default function PrepareReservationsPage() {
             <p>Para finalizar una línea, marca todas sus unidades. Las demás siguen pendientes en Monday.</p>
             <div className="preparation-product-list">
               {pendingItems.map((row) => <PreparationProduct key={row.id} name={article(row)} code={row.code}
-                size={row.size} quantity={unitsToPrepare(row)} prepared={scannedUnits[row.id] ?? 0}
+                size={row.size} quantity={reservationPendingUnits(row)} prepared={scannedUnits[row.id] ?? 0}
                 disabled={saving || checkingBarcode || Boolean(scanAlert)}
                 onChange={(count) => setPrepared(row.id, count)} />)}
             </div>
