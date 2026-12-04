@@ -14,13 +14,6 @@ for (const fragment of [
   'order.status',
   'order.statusLabel',
   'order.dateModified',
-  "onDownloadDocument('invoice')",
-  "onDownloadDocument('packing-slip')",
-  "documentLoading === 'invoice'",
-  "documentLoading === 'packing-slip'",
-  'onRefresh',
-  'onOpenWooCommerce',
-  'Albarán devolución',
 ]) {
   if (!component.includes(fragment))
     throw new Error(`La cabecera del pedido ha perdido: ${fragment}`);
@@ -28,10 +21,6 @@ for (const fragment of [
 if (!page.includes("@/components/dashboard/order-heading"))
   throw new Error('La pantalla no usa la cabecera compartida del pedido.');
 for (const prop of [
-  'documentLoading={documentLoading}',
-  'void downloadOrderDocument(type)',
-  'onRefresh={() => void search()}',
-  "window.open(order.wooUrl, '_blank')",
   '<CreateIncidentButton onClick={openIncidentWorkspace} />',
   'createIncidentHref(reference)',
 ]) {

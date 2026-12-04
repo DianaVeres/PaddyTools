@@ -1285,13 +1285,7 @@ export default function Home() {
       {order && (
         <div className="workspace">
           <CreateIncidentButton onClick={openIncidentWorkspace} />
-          <OrderHeading
-            order={order}
-            documentLoading={documentLoading}
-            onDownloadDocument={(type) => void downloadOrderDocument(type)}
-            onRefresh={() => void search()}
-            onOpenWooCommerce={() => window.open(order.wooUrl, '_blank')}
-          />
+          <OrderHeading order={order} />
           <div className="content-grid">
             <section className="main-column">
               <Tabs defaultValue="resumen" className="record-tabs">
@@ -1374,6 +1368,10 @@ export default function Home() {
                 </TabsContent>
                 <TabsContent value="documentos" className="tab-body">
                   <OrderDocuments
+                    documentLoading={documentLoading}
+                    onDownloadDocument={(type) => void downloadOrderDocument(type)}
+                    onRefresh={() => void search()}
+                    onOpenWooCommerce={() => window.open(order.wooUrl, '_blank')}
                     incident={incident}
                     onView={showIncidentDocument}
                     onPrint={printIncidentDocument}

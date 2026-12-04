@@ -10,6 +10,13 @@ const page = readFileSync(resolve(root, 'app/page.tsx'), 'utf8');
 
 for (const fragment of [
   'OrderDocuments',
+  "onDownloadDocument('invoice')",
+  "onDownloadDocument('packing-slip')",
+  "documentLoading === 'invoice'",
+  "documentLoading === 'packing-slip'",
+  'onRefresh',
+  'onOpenWooCommerce',
+  'Albarán devolución',
   'incident.orderNumber',
   'incident.incidentDate',
   'incident.solved',
@@ -25,6 +32,10 @@ if (!page.includes("@/components/dashboard/order-documents"))
   throw new Error('La pantalla no usa los documentos compartidos del pedido.');
 for (const prop of [
   'incident={incident}',
+  'documentLoading={documentLoading}',
+  'void downloadOrderDocument(type)',
+  'onRefresh={() => void search()}',
+  "window.open(order.wooUrl, '_blank')",
   'onView={showIncidentDocument}',
   'onPrint={printIncidentDocument}',
 ]) {
