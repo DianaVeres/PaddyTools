@@ -1,4 +1,5 @@
-import { Download, ExternalLink, FileText, Printer, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import { Copy, Download, ExternalLink, FileText, Printer, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { IncidentRecord as Incident } from '@/lib/incident-record';
 
@@ -21,6 +22,7 @@ export function OrderDocuments({
   onView: (incident: Incident) => void;
   onPrint: (incident: Incident) => void;
 }) {
+  const [copyResult, setCopyResult] = useState('');
   const returnSlip = new URL('https://paddy.es/generadorpdf/generardevolucion.php');
   returnSlip.searchParams.set('order_id', String(orderId));
   return (
@@ -54,6 +56,22 @@ export function OrderDocuments({
         <Button variant="outline" onClick={onOpenWooCommerce}>
           <ExternalLink /> Abrir en WooCommerce
         </Button>
+      </div>
+      <div className="order-document-actions">
+        <Button type="button" variant="outline" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(returnSlip.href);
+            setCopyResult(returnSlip.href);
+          } catch {
+            setCopyResult('unavailable');
+          }
+        }}>
+          <Copy /> Copiar enlace del albarán
+        </Button>
+        <p className="text-sm">Si se abre la portada, pega el enlace en el navegador donde tienes iniciada la sesión de WooCommerce.</p>
+        <span role="status" className="text-sm">
+          {copyResult === returnSlip.href ? 'Enlace copiado.' : copyResult === 'unavailable' ? 'Usa el menú del enlace Albarán devolución para copiar su dirección.' : ''}
+        </span>
       </div>
       {incident ? (
         <div className="document-row">
