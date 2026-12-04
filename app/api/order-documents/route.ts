@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { getSessionUser } from '@/lib/auth';
 import { wooFetch, wooIsConfigured, wooRoot } from '@/lib/woocommerce';
 
-const allowedTypes = new Set(['invoice', 'packing-slip']);
+const allowedTypes = new Set(['invoice', 'packing-slip', 'return-slip']);
 
 export async function GET(request: NextRequest) {
   const sessionUser = await getSessionUser(request);
@@ -67,9 +67,17 @@ export async function GET(request: NextRequest) {
       access_key: order.order_key,
       output: 'pdf',
     });
+    const isReturnSlip = type === 'return-slip';
+    const documentUrl = isReturnSlip
+      ? new URL(`${wooRoot(config)}/generadorpdf/generardevolucion.php`)
+      : new URL(`${wooRoot(config)}/wp-admin/admin-ajax.php?${params}`);
+    if (isReturnSlip) {
+      documentUrl.searchParams.set('order_id', String(orderId));
+      documentUrl.searchParams.set('access_key', order.order_key);
+    }
     const documentResponse = await fetch(
-      `${wooRoot(config)}/wp-admin/admin-ajax.php?${params}`,
-      { cache: 'no-store', headers: { accept: 'application/pdf' } },
+      documentUrl,
+      { redirect: isReturnSlip ? 'manual' : 'follow', cache: 'no-store', headers: { accept: 'application/pdf' } },
     );
     const pdf = new Uint8Array(await documentResponse.arrayBuffer());
     if (
@@ -80,7 +88,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            'WP Overnight ha rechazado el enlace firmado. Comprueba que el acceso al enlace esté guardado como Completo.',
+            isReturnSlip ? 'El generador original de devoluciones no devolvió un PDF. Comprueba que admite la autorización con la clave del pedido.'
+              : 'WP Overnight ha rechazado el enlace firmado. Comprueba que el acceso al enlace esté guardado como Completo.',
         },
         { status: 502 },
       );
@@ -88,7 +97,7 @@ export async function GET(request: NextRequest) {
     return new Response(Uint8Array.from(pdf).buffer, {
       headers: {
         'content-type': 'application/pdf',
-        'content-disposition': `attachment; filename="${type === 'invoice' ? 'factura' : 'albaran-devolucion'}-${orderNumber}.pdf"`,
+        'content-disposition': `${isReturnSlip ? 'inline' : 'attachment'}; filename="${type === 'invoice' ? 'factura' : 'albaran-devolucion'}-${orderNumber}.pdf"`,
         'cache-control': 'no-store',
       },
     });

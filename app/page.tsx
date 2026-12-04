@@ -1363,6 +1363,7 @@ export default function Home() {
                 <TabsContent value="documentos" className="tab-body">
                   <OrderDocuments
                     orderId={order.id}
+                    orderNumber={order.number}
                     invoiceLoading={invoiceLoading}
                     onDownloadInvoice={() => void downloadOrderInvoice()}
                     onRefresh={() => void search()}
