@@ -149,9 +149,7 @@ export default function Home() {
   const [modal, setModal] = useState<Modal>(null);
   const [saved, setSaved] = useState('');
   const [returnUpdating, setReturnUpdating] = useState(false);
-  const [documentLoading, setDocumentLoading] = useState<
-    'invoice' | 'packing-slip' | null
-  >(null);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
   const reservationDialog = useDraggableDialog();
   const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
   const [hotlineContacts, setHotlineContacts] = useState<HotlineOrderContact[]>(
@@ -583,29 +581,25 @@ export default function Home() {
       setReturnUpdating(false);
     }
   }
-  async function downloadOrderDocument(type: 'invoice' | 'packing-slip') {
-    if (!order || documentLoading) return;
-    setDocumentLoading(type);
+  async function downloadOrderInvoice() {
+    if (!order || invoiceLoading) return;
+    setInvoiceLoading(true);
     setSaved('');
     try {
       const params = new URLSearchParams({
         orderId: String(order.id),
         orderNumber: order.number,
-        type,
+        type: 'invoice',
       });
       const url = URL.createObjectURL(await fetchOrderDocument(params));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${type === 'invoice' ? 'factura' : 'albaran-devolucion'}-${order.number}.pdf`;
+      link.download = `factura-${order.number}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setSaved(
-        type === 'invoice'
-          ? 'Factura descargada.'
-          : 'Albarán de devolución descargado.',
-      );
+      setSaved('Factura descargada.');
     } catch (error) {
       setSaved(
         error instanceof Error
@@ -613,7 +607,7 @@ export default function Home() {
           : 'No se pudo descargar el documento.',
       );
     } finally {
-      setDocumentLoading(null);
+      setInvoiceLoading(false);
     }
   }
   async function saveOrderNote() {
@@ -1368,8 +1362,9 @@ export default function Home() {
                 </TabsContent>
                 <TabsContent value="documentos" className="tab-body">
                   <OrderDocuments
-                    documentLoading={documentLoading}
-                    onDownloadDocument={(type) => void downloadOrderDocument(type)}
+                    orderId={order.id}
+                    invoiceLoading={invoiceLoading}
+                    onDownloadInvoice={() => void downloadOrderInvoice()}
                     onRefresh={() => void search()}
                     onOpenWooCommerce={() => window.open(order.wooUrl, '_blank')}
                     incident={incident}

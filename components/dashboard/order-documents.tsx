@@ -2,25 +2,27 @@ import { Download, ExternalLink, FileText, Printer, RefreshCw } from 'lucide-rea
 import { Button } from '@/components/ui/button';
 import type { IncidentRecord as Incident } from '@/lib/incident-record';
 
-type OrderDocumentType = 'invoice' | 'packing-slip';
-
 export function OrderDocuments({
   incident,
-  documentLoading,
-  onDownloadDocument,
+  orderId,
+  invoiceLoading,
+  onDownloadInvoice,
   onRefresh,
   onOpenWooCommerce,
   onView,
   onPrint,
 }: {
   incident: Incident | null;
-  documentLoading: OrderDocumentType | null;
-  onDownloadDocument: (type: OrderDocumentType) => void;
+  orderId: number;
+  invoiceLoading: boolean;
+  onDownloadInvoice: () => void;
   onRefresh: () => void;
   onOpenWooCommerce: () => void;
   onView: (incident: Incident) => void;
   onPrint: (incident: Incident) => void;
 }) {
+  const returnSlip = new URL('https://paddy.es/generadorpdf/generardevolucion.php');
+  returnSlip.searchParams.set('order_id', String(orderId));
   return (
     <article className="info-card documents-card">
       <div className="card-title">
@@ -29,30 +31,22 @@ export function OrderDocuments({
           <h3>Documentos del pedido</h3>
         </div>
       </div>
-      <div className="result-actions">
+      <div className="order-document-actions">
         <Button
           variant="outline"
-          disabled={Boolean(documentLoading)}
-          onClick={() => onDownloadDocument('invoice')}
+          disabled={invoiceLoading}
+          onClick={onDownloadInvoice}
         >
-          {documentLoading === 'invoice' ? (
+          {invoiceLoading ? (
             <RefreshCw className="spin" />
           ) : (
             <Download />
           )}{' '}
           Factura
         </Button>
-        <Button
-          variant="outline"
-          disabled={Boolean(documentLoading)}
-          onClick={() => onDownloadDocument('packing-slip')}
-        >
-          {documentLoading === 'packing-slip' ? (
-            <RefreshCw className="spin" />
-          ) : (
-            <FileText />
-          )}{' '}
-          Albarán devolución
+        <Button variant="outline" nativeButton={false}
+          render={<a href={returnSlip.href} target="_blank" rel="noopener noreferrer" />}>
+          <FileText /> Albarán devolución
         </Button>
         <Button variant="outline" onClick={onRefresh}>
           <RefreshCw /> Actualizar

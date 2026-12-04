@@ -180,7 +180,7 @@ a {
   border: 0;
 }
 .top-actions,
-.result-actions {
+.order-document-actions {
   display: flex;
   align-items: center;
   gap: 9px;
