@@ -173,7 +173,7 @@ export default function ReturnsPage() {
   }
 
   return <>
-    <ReturnsNavigation />
+    <ReturnsNavigation current="register" />
     <form className="grid min-w-0 gap-2 rounded-xl border bg-white p-3"
       onSubmit={(event) => { event.preventDefault(); void search(reference); }}>
       <label htmlFor="return-order">QR, referencia, nombre o teléfono</label>
