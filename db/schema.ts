@@ -363,6 +363,12 @@ export const inventorySessions = sqliteTable(
   ],
 );
 
+export const inventoryStmReference = sqliteTable('inventory_stm_reference', {
+  sessionId: text('session_id').primaryKey().references(() => inventorySessions.id, { onDelete: 'cascade' }),
+  stockJson: text('stock_json').notNull(),
+  importedAt: text('imported_at').notNull(),
+});
+
 export const inventoryItems = sqliteTable(
   'inventory_items',
   {

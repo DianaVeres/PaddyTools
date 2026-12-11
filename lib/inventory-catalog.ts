@@ -18,3 +18,8 @@ export function inventoryCodeCandidates(value: unknown) {
   }
   return [...candidates];
 }
+
+export function inventoryStockCode(value: unknown) {
+  const code = normalizeInventoryCode(value);
+  return /^\d+$/.test(code) ? code.replace(/^0+(?=\d)/, '') : code;
+}

@@ -173,7 +173,7 @@ export default function ReturnsPage() {
   }
 
   return <>
-    <ReturnsNavigation />
+    <ReturnsNavigation active="register" />
     <form className="grid min-w-0 gap-2 rounded-xl border bg-white p-3"
       onSubmit={(event) => { event.preventDefault(); void search(reference); }}>
       <label htmlFor="return-order">QR, referencia, nombre o teléfono</label>
@@ -214,8 +214,11 @@ export default function ReturnsPage() {
         <h2 className="break-words font-semibold">{item.name}</h2>
         <p>Talla {item.size} · {item.sku} · {item.quantity} uds. en el pedido</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" className="min-h-11" variant="outline" disabled={busy} onClick={() => select(item.id, 'return')}>Devolución</Button>
-          {result.canMarkIncident && <Button type="button" className="min-h-11" variant="outline" disabled={busy}
+          <Button type="button" className="min-h-11 aria-pressed:border-[#12304c] aria-pressed:bg-[#12304c] aria-pressed:text-white" variant="outline" disabled={busy}
+            aria-pressed={receipt?.itemId === item.id && receipt.kind === 'return'}
+            onClick={() => select(item.id, 'return')}>Devolución</Button>
+          {result.canMarkIncident && <Button type="button" className="min-h-11 aria-pressed:border-amber-700 aria-pressed:bg-amber-100 aria-pressed:text-amber-950" variant="outline" disabled={busy}
+            aria-pressed={receipt?.itemId === item.id && receipt.kind === 'incident'}
             onClick={() => select(item.id, 'incident')}>Incidencia</Button>}
         </div>
         {receipt?.itemId === item.id && <div className="grid min-w-0 gap-2 rounded-lg border bg-slate-50 p-2">

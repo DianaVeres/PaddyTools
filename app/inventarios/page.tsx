@@ -4,12 +4,14 @@ import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from '
 import { ArrowLeft, Boxes, CheckCircle2, Download, Minus, Plus, ScanLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { parseStmStockRows } from '@/lib/inventory-stm-stock';
 import './inventory.css';
 
 type InventoryItem = {
   id: string;
   barcode: string;
   quantity: number;
+  stmQuantity: number | null;
   firstScannedAt: string;
   lastScannedAt: string;
   article: string;
@@ -30,6 +32,7 @@ type InventorySession = {
   updatedAt: string;
   stmExportedAt?: string | null;
   stmExportedByName?: string;
+  stmStockImportedAt?: string | null;
   items?: InventoryItem[];
 };
 
@@ -57,6 +60,33 @@ export default function InventoriesPage() {
     () => active?.items?.reduce((sum, item) => sum + item.quantity, 0) || 0,
     [active],
   );
+
+  async function importStmStock(file: File) {
+    if (!active || active.status !== 'draft' || busy) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      const XLSX = await import('xlsx');
+      const book = XLSX.read(await file.arrayBuffer());
+      const firstSheet = book.Sheets[book.SheetNames[0]];
+      if (!firstSheet) throw new Error('El archivo de STM está vacío.');
+      const records = XLSX.utils.sheet_to_json<string[]>(firstSheet, {
+        header: 1, raw: false, defval: '', blankrows: false,
+      });
+      const stock = parseStmStockRows(records);
+      const result = await json<{ session: InventorySession }>(await fetch('/api/inventories', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'import_stm_stock', sessionId: active.id, stock }),
+      }));
+      setActive(result.session);
+      setNotice(`Existencias de STM cargadas para ${active.warehouse}.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'No se pudieron cargar las existencias de STM.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function loadSessions() {
     try {
@@ -212,8 +242,8 @@ export default function InventoriesPage() {
   function downloadAudit() {
     if (!active) return;
     const rows = [
-      ['ALMACEN', 'FECHA', 'TEMPORADA', 'CODIGO_BARRAS', 'ARTICULO', 'DESCRIPCION', 'COLOR', 'TALLA', 'CANTIDAD'],
-      ...(active.items || []).map((item) => [active.warehouse, active.countDate, active.season, item.barcode, item.article, item.description, item.colorDescription || item.color, item.size, String(item.quantity)]),
+      ['ALMACEN', 'FECHA', 'TEMPORADA', 'CODIGO_BARRAS', 'ARTICULO', 'DESCRIPCION', 'COLOR', 'TALLA', 'CANTIDAD', 'EXISTENCIAS_STM'],
+      ...(active.items || []).map((item) => [active.warehouse, active.countDate, active.season, item.barcode, item.article, item.description, item.colorDescription || item.color, item.size, String(item.quantity), String(item.stmQuantity ?? '')]),
     ];
     const csv = rows.map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(';')).join('\r\n');
     const link = document.createElement('a');
@@ -295,10 +325,23 @@ export default function InventoriesPage() {
               <ScanLine /><label>Código de barras<Input ref={scanRef} value={barcode} onChange={(e) => setBarcode(e.target.value)} onKeyDown={finishScanWithKey} placeholder="Pulsa SCAN" autoComplete="off" autoCapitalize="characters" disabled={busy} /></label>
               <Button type="submit" disabled={busy || !barcode.trim()}>Añadir</Button>
             </form>}
+            <div className="inventory-stm-import">
+              {active.status === 'draft' && <label>Cargar existencias STM del almacén
+                <input type="file" accept=".xlsx,.xls,.csv" disabled={busy} onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = '';
+                  if (file) void importStmStock(file);
+                }} />
+              </label>}
+              <small>{active.stmStockImportedAt ? `Listado STM cargado el ${new Date(active.stmStockImportedAt).toLocaleString('es-ES')}` : 'Sin listado de existencias STM para este recuento.'}</small>
+            </div>
             {notice && <p className="inventory-notice">{notice}</p>}
             <div className="inventory-items">{active.items?.map((item) => (
               <article key={item.id}><div><b>{item.description || 'Artículo sin identificar'}</b><span className="inventory-product-meta">{item.article && `Art. ${item.article}`}{item.colorDescription && ` · ${item.colorDescription}`}{item.size && ` · Talla ${item.size}`}</span><small>Código {item.barcode} · Última lectura: {new Date(item.lastScannedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</small></div>
-                <div className="quantity"><button disabled={busy || active.status !== 'draft'} onClick={() => void setQuantity(item, item.quantity - 1)}><Minus /></button><strong>{item.quantity}</strong><button disabled={busy || active.status !== 'draft'} onClick={() => void setQuantity(item, item.quantity + 1)}><Plus /></button></div>
+                <div className="inventory-stock-comparison">
+                  <div><small>STM</small><strong>{item.stmQuantity ?? '—'}</strong></div>
+                  <div><small>Recuento físico</small><div className="quantity"><button aria-label="Restar una unidad" disabled={busy || active.status !== 'draft'} onClick={() => void setQuantity(item, item.quantity - 1)}><Minus /></button><strong>{item.quantity}</strong><button aria-label="Sumar una unidad" disabled={busy || active.status !== 'draft'} onClick={() => void setQuantity(item, item.quantity + 1)}><Plus /></button></div></div>
+                </div>
               </article>
             ))}{!active.items?.length && <div className="inventory-empty"><ScanLine /><b>Aún no hay lecturas</b><span>Coloca el cursor en Código de barras y pulsa SCAN.</span></div>}</div>
             <div className="inventory-footer"><Button variant="outline" onClick={downloadAudit} disabled={!active.items?.length}><Download /> Descargar revisión</Button>{active.status !== 'draft' && <Button onClick={() => void exportStmPartial()} disabled={busy || !active.items?.length}><Download /> Exportar STM parcial</Button>}{active.status === 'draft' && <Button onClick={() => void closeInventory()} disabled={busy || !active.items?.length}><CheckCircle2 /> Cerrar inventario</Button>}</div>

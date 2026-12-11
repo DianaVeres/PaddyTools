@@ -18,7 +18,6 @@ export default function ReceivedReturnsPage() {
   const [draft, setDraft] = useState(emptyFilters);
   const [filters, setFilters] = useState(emptyFilters);
   const [page, setPage] = useState(0);
-  const [refresh, setRefresh] = useState(0);
   const [rows, setRows] = useState<ReceivedReturn[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [incomplete, setIncomplete] = useState(false);
@@ -51,7 +50,7 @@ export default function ReceivedReturnsPage() {
       }
     })();
     return () => controller.abort();
-  }, [filters, page, refresh]);
+  }, [filters, page]);
 
   async function changeStatus(row: ReceivedReturn, attended: boolean) {
     if (pendingOrder !== null || loading) return;
@@ -59,12 +58,11 @@ export default function ReceivedReturnsPage() {
     setNotice('');
     try {
       const saved = await setRemoteReturnAttended({ orderId: row.orderId, orderNumber: row.orderNumber, attended });
-      setRows((current) => current.map((item) => item.orderId === row.orderId ? { ...item, attended: saved } : item));
+      const matchesFilter = !filters.status || saved === (filters.status === 'ok');
+      setRows((current) => matchesFilter
+        ? current.map((item) => item.orderId === row.orderId ? { ...item, attended: saved } : item)
+        : current.filter((item) => item.orderId !== row.orderId));
       setNotice(saved === attended ? 'Estado actualizado en WooCommerce.' : 'WooCommerce no confirmó el cambio solicitado.');
-      if (filters.status) {
-        setLoading(true);
-        setRefresh((value) => value + 1);
-      }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo actualizar WooCommerce.');
     } finally {
@@ -79,7 +77,7 @@ export default function ReceivedReturnsPage() {
   }
 
   return <>
-    <ReturnsNavigation>
+    <ReturnsNavigation active="received">
       <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={(event) => {
         event.preventDefault();
         setNotice('');
