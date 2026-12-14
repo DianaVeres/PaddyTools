@@ -1,11 +1,15 @@
 import { foldSearchText, searchKey } from './global-search.ts';
 
+export function reservationSizeLabel(value: string) {
+  return value.trim().replace(/^(?:talla\s+|t\.\s*|t\s*(?=\d))/i, '').toUpperCase();
+}
+
 export function reservationBarcodeMatches(
   row: { code: string; size: string },
   product: { article: string; size: string },
 ) {
   const article = (value: string) => foldSearchText(value.trim().replace(/^\d+\/(?=\d+[a-z]*\/)/i, '').split('/')[0]);
-  const size = (value: string) => foldSearchText(value.replace(/^\s*(?:talla\s+|t\.\s*|t\s*(?=\d))/i, ''));
+  const size = (value: string) => foldSearchText(reservationSizeLabel(value));
   return Boolean(row.code && row.size && product.article && product.size &&
     article(row.code) === article(product.article) && size(row.size) === size(product.size));
 }
