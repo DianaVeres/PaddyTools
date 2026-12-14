@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PreparationNavigation, registerCatalogPreparationScan, PreparationProduct, PreparationScanner, PreparationScanAlert } from '@/components/order-preparation/preparation-products';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
 import { Badge } from '@/components/ui/badge';
@@ -13,15 +13,15 @@ import { buildShippingNote } from '@/lib/delivery-message';
 import { foldSearchText } from '@/lib/global-search';
 import { beginAutomaticWork, cancelAutomaticWork, completeAutomaticWork, readAutomaticWork } from '@/lib/kpi-auto-timer';
 import { printStandaloneLabel } from '@/lib/label-print';
-import { mondayReservationBaseReference } from '@/lib/monday-mapping';
-import { reservationArticleCodeFromSku } from '@/lib/reservation-prefill';
-import { canPrepareReservation, isStorePickupReservation, reservationBarcodeMatches, reservationLabelDestination, reservationPendingUnits, reservationReference, reservationSizeLabel } from '@/lib/reservation-preparation';
+import { canPrepareReservation, reservationBarcodeMatches, reservationLabelDestination, reservationPendingUnits, reservationReference } from '@/lib/reservation-preparation';
+import { indexReservationPreparation, searchReservationPreparation } from '@/lib/reservation-preparation-search';
 import '../preparar-pedidos/preparar-pedidos.css';
 
 const article = (row: Reservation) => row.articleDescription || row.article || row.code;
 const eligible = canPrepareReservation;
 const TIMER_KEY = 'preparar-reservas';
 const panel = 'grid min-w-0 gap-3 rounded-xl border bg-white p-3';
+const emptyGroup: Reservation[] = [];
 
 export default function PrepareReservationsPage() {
   const [rows, setRows] = useState<Reservation[] | null>(null);
@@ -43,28 +43,24 @@ export default function PrepareReservationsPage() {
   const detail = useRef<HTMLElement>(null);
   const barcodeInput = useRef<HTMLInputElement>(null);
   const scanInFlight = useRef(false);
-  const reservations = rows ?? [];
-  const group = reservations.filter((row) => reference && reservationReference(row.reference) === reference);
-  const pendingItems = group.filter(eligible);
+  const index = useMemo(() => indexReservationPreparation(rows ?? []), [rows]);
+  const group = reference ? index.byReference.get(reference) ?? emptyGroup : emptyGroup;
+  const pendingItems = useMemo(() => group.filter(eligible), [group]);
   const selection = pendingItems.filter((row) => scannedUnits[row.id] === reservationPendingUnits(row)).map((row) => row.id);
   const query = foldSearchText(filter);
-  const articleNumber = /^\d+[a-z]*$/i.test(filter.trim()) ? query.toUpperCase() : '';
-  const searchMatches = query ? reservations.filter((row) => {
-    if (!eligible(row)) return false;
-    if (articleNumber) return reservationArticleCodeFromSku(row.code) === articleNumber;
-    return [row.reference, row.code].some((value) => foldSearchText(value).includes(query));
-  }).map((row) => ({
-    row,
-    size: reservationSizeLabel(row.size),
-    baseReference: reservationReference(mondayReservationBaseReference(row.reference)),
-    storePickup: isStorePickupReservation(row.observations),
-  })) : [];
-  const sizes = [...new Set([sizeFilter, ...searchMatches.map(({ size }) => size)].filter(Boolean))]
-    .sort((left, right) => left.localeCompare(right, 'es', { numeric: true }));
-  const matches = sizeFilter ? searchMatches.filter(({ size }) => size === sizeFilter) : searchMatches;
-  const matchReferences = new Set(matches.map(({ baseReference }) => baseReference));
-  const pickupReferences = new Set(matches.filter(({ storePickup }) => storePickup)
-    .map(({ baseReference }) => baseReference));
+  const searchMatches = useMemo(() => searchReservationPreparation(index, filter), [index, filter]);
+  const sizes = useMemo(() => [...new Set([sizeFilter, ...searchMatches.map(({ size }) => size)].filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right, 'es', { numeric: true })), [searchMatches, sizeFilter]);
+  const { matches, reservationTotal, pickupTotal } = useMemo(() => {
+    const matches = sizeFilter ? searchMatches.filter(({ size }) => size === sizeFilter) : searchMatches;
+    const references = new Set<string>();
+    const pickupReferences = new Set<string>();
+    for (const { baseReference, storePickup } of matches) {
+      references.add(baseReference);
+      if (storePickup) pickupReferences.add(baseReference);
+    }
+    return { matches, reservationTotal: references.size, pickupTotal: pickupReferences.size };
+  }, [searchMatches, sizeFilter]);
 
   async function load() {
     setLoading(true);
@@ -91,13 +87,14 @@ export default function PrepareReservationsPage() {
 
   function open(value: string) {
     const key = reservationReference(value);
-    if (!key || !reservations.some((row) => reservationReference(row.reference) === key)) {
+    const reservationItems = index.byReference.get(key);
+    if (!key || !reservationItems) {
       setNotice('No se ha encontrado esa reserva en el listado de Monday.');
       return;
     }
     const context = 'Reserva ' + key;
     if (readAutomaticWork(TIMER_KEY)?.context !== context) cancelAutomaticWork(TIMER_KEY);
-    if (reservations.some((row) => reservationReference(row.reference) === key && eligible(row)))
+    if (reservationItems.some(eligible))
       beginAutomaticWork(TIMER_KEY, 'preparacion_reservas', context);
     setReference(key);
     setScan('');
@@ -213,8 +210,8 @@ export default function PrepareReservationsPage() {
             </label>
           </div>
           {!loading && rows && query && <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <strong>{matchReferences.size} {matchReferences.size === 1 ? 'reserva pendiente' : 'reservas pendientes'}</strong>
-            <span>Recogidas en tienda: {pickupReferences.size}</span>
+            <strong>{reservationTotal} {reservationTotal === 1 ? 'reserva pendiente' : 'reservas pendientes'}</strong>
+            <span>Recogidas en tienda: {pickupTotal}</span>
           </p>}
           <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto]" onSubmit={(e) => { e.preventDefault(); open(scan); }}>
             <Input aria-label="Número de reserva" placeholder="Escanea el QR o escribe el número" value={scan}
