@@ -1,4 +1,4 @@
-import { mondayReservationDelivery } from '@/lib/monday-reservation-delivery';
+import { markMondayReservationPrepared, mondayReservationDelivery } from '@/lib/monday-reservation-delivery';
 import { prepareCatalogBarcode } from '@/lib/preparation-barcode';
 import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
@@ -60,6 +60,8 @@ export async function POST(request: Request) {
           preparedBy: sessionActor(user).displayName, treatment: store ? 'dispatch-store' : 'dispatch-sent',
         });
         if (store) {
+          if (row.podDelivered.trim().toUpperCase() === 'OK') { failedIds.push(id); continue; }
+          await markMondayReservationPrepared(row, token);
           await env.DB.batch([queueStorePickup({ id: 'reserva:' + id, kind: 'reserva', reference, customer: row.customer,
             details: [row.articleDescription || row.article || row.code, row.size, quantity + ' uds.'].filter(Boolean).join(' · ') }), history]);
           queuedIds.push(id);

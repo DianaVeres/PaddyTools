@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { createMondayReservation, mondayReservationValues } from '../lib/monday-write.ts';
 
-import { mondayReservationDelivery } from '../lib/monday-reservation-delivery.ts';
+import { markMondayReservationPrepared, mondayReservationDelivery } from '../lib/monday-reservation-delivery.ts';
 
 import { canPrepareReservation, isStorePickupReservation } from '../lib/reservation-preparation.ts';
 
 const legacy = { status: 'PARA PREPARAR', units: '2', pending: '0', sentUnits: '0' };
 assert.equal(canPrepareReservation(legacy), true);
+assert.equal(canPrepareReservation({ ...legacy, status: 'PREPARADA PARA RECOGER' }), true);
 assert.equal(canPrepareReservation({ ...legacy, status: 'ENTREGADO/ENVIADO' }), false);
 assert.equal(canPrepareReservation({ ...legacy, sentUnits: '2' }), false);
 assert.equal(isStorePickupReservation('Recogida en tienda Paddy'), true);
@@ -17,6 +18,8 @@ const originalFetch = globalThis.fetch;
 try {
   let created;
   let delivered;
+  let mutationCount = 0;
+  let createLabels;
   globalThis.fetch = async (_url, options) => {
     const request = JSON.parse(options.body);
     if (request.query.includes('create_item')) {
@@ -24,6 +27,8 @@ try {
       return Response.json({ data: { create_item: { id: '789' } } });
     }
     if (request.query.includes('change_multiple_column_values')) {
+      mutationCount++;
+      createLabels = request.variables.createLabels;
       delivered = JSON.parse(request.variables.values);
       return Response.json({ data: { change_multiple_column_values: { id: '789' } } });
     }
@@ -92,6 +97,22 @@ try {
 
   await delivery.deliver({ id: '789', status: 'ENTREGADO/ENVIADO', units: '3', sentUnits: '3', pending: '0' }, true);
   assert.deepEqual(delivered, { pod: { label: 'OK' } });
+
+  await markMondayReservationPrepared({ id: '789', status: 'PARA PREPARAR' }, 'TOKEN');
+  assert.deepEqual(delivered, { color_mm455nq5: { label: 'PREPARADA PARA RECOGER' } });
+  assert.equal(createLabels, true);
+  const afterPreparation = mutationCount;
+  await markMondayReservationPrepared({ id: '789', status: 'Preparada para recoger' }, 'TOKEN');
+  await markMondayReservationPrepared({ id: '789', status: 'ENTREGADO/ENVIADO' }, 'TOKEN');
+  assert.equal(mutationCount, afterPreparation);
+
+  await delivery.deliver({ ...legacy, id: '789', status: 'PREPARADA PARA RECOGER' }, true);
+  assert.deepEqual(delivered, {
+    pod: { label: 'OK' }, sent: 2, pending: 0,
+    color_mm455nq5: { label: 'ENTREGADO/ENVIADO' },
+    date_mm458zp2: { date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date()) },
+  });
+  assert.equal(createLabels, false);
 
   await assert.rejects(
     mondayReservationValues({ school: 'PURISIMA' }, 'TOKEN'),

@@ -1,5 +1,7 @@
 import { foldSearchText, searchKey } from './global-search.ts';
 
+export const STORE_PICKUP_PREPARED_STATUS = 'PREPARADA PARA RECOGER';
+
 export function reservationSizeLabel(value: string) {
   return value.trim().replace(/^(?:talla\s+|t\.\s*|t\s*(?=\d))/i, '').toUpperCase();
 }
@@ -56,7 +58,7 @@ export function reservationPendingUnits(row: ReservationUnits) {
   const pending = Number(row.pending);
   if (!row.pending.trim()) return Number(row.units) - sent;
   // El formulario antiguo guardaba cero pendientes al crear una reserva libre.
-  if (pending === 0 && sent === 0 && ['', 'PARA PREPARAR'].includes(searchKey(row.status)))
+  if (pending === 0 && sent === 0 && ['', 'PARA PREPARAR', STORE_PICKUP_PREPARED_STATUS].includes(searchKey(row.status)))
     return Number(row.units);
   return pending;
 }

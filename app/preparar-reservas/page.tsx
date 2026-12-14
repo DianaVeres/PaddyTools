@@ -170,9 +170,10 @@ export default function PrepareReservationsPage() {
         if (data.failedIds.length)
           beginAutomaticWork(TIMER_KEY, 'preparacion_reservas', 'Reserva ' + reference);
       }
+      const updatedCount = data.updatedIds.length + queued.size;
       setNotice((data.failedIds.length
-        ? `Actualizadas en Monday: ${data.updatedIds.length}. Pendientes de reintentar: ${data.failedIds.length}.`
-        : `Prendas actualizadas en Monday: ${data.updatedIds.length}.`) + (queued.size ? ` Preparadas para recoger en tienda: ${queued.size}.` : '') + timingWarning);
+        ? `Actualizadas en Monday: ${updatedCount}. Pendientes de reintentar: ${data.failedIds.length}.`
+        : `Prendas actualizadas en Monday: ${updatedCount}.`) + (queued.size ? ` Preparadas para recoger en tienda: ${queued.size}.` : '') + timingWarning);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo preparar la reserva.');
     } finally {

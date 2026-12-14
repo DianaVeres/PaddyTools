@@ -8,7 +8,7 @@ import { foldSearchText } from '@/lib/global-search';
 import '../preparar-pedidos/preparar-pedidos.css';
 
 type Pickup = { id: string; orderNumber: string; customerName: string; details: string[] } &
-  ({ kind: 'pedido'; orderId: number; completedAt: string } | { kind: 'reserva' | 'incidencia' });
+  ({ kind: 'pedido'; orderId: number; completedAt: string } | { kind: 'reserva'; needsMondaySync?: boolean } | { kind: 'incidencia' });
 const labels = { pedido: 'Pedido', reserva: 'Reserva', incidencia: 'Incidencia' };
 
 export default function StorePickupsPage() {
@@ -16,6 +16,7 @@ export default function StorePickupsPage() {
   const [selected, setSelected] = useState<Pickup | null>(null);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [syncingId, setSyncingId] = useState('');
   const [notice, setNotice] = useState('');
 
   async function load(signal?: AbortSignal) {
@@ -39,6 +40,25 @@ export default function StorePickupsPage() {
     return () => controller.abort();
   }, []);
 
+  async function syncWithMonday(row: Pickup) {
+    setSyncingId(row.id);
+    setNotice('');
+    try {
+      const response = await fetch('/api/store-pickups', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: row.id }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || 'No se pudo sincronizar la reserva con Monday.');
+      setRows((current) => current.map((pickup) => pickup.kind === 'reserva' && pickup.id === row.id
+        ? { ...pickup, needsMondaySync: false } : pickup));
+      setNotice(`Reserva ${row.orderNumber} marcada en Monday como preparada para recoger.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'No se pudo sincronizar la reserva con Monday.');
+    } finally { setSyncingId(''); }
+  }
+
   const key = foldSearchText(query);
   const visible = rows.filter((row) => foldSearchText(row.orderNumber).includes(key) || foldSearchText(row.customerName).includes(key));
 
@@ -51,7 +71,7 @@ export default function StorePickupsPage() {
           <label className="grid min-w-0 flex-1 gap-1">Referencia o nombre del cliente
             <Input value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
-          <Button type="button" variant="outline" disabled={loading} onClick={() => void load()}>Actualizar</Button>
+          <Button type="button" variant="outline" disabled={loading || Boolean(syncingId)} onClick={() => void load()}>Actualizar</Button>
         </div>
         {notice && <p role="status">{notice}</p>}
         {loading ? <p>Cargando recogidas…</p> : !visible.length ? <p>No hay recogidas pendientes para esta búsqueda.</p> :
@@ -62,7 +82,13 @@ export default function StorePickupsPage() {
                 {row.details.map((item, index) => <li className="whitespace-pre-line" key={index}>{item}</li>)}
               </ul></details>}
             </div>
-            <Button type="button" className="min-h-11" onClick={() => setSelected(row)}>Recoger</Button>
+            <div className="flex flex-wrap gap-2">
+              {row.kind === 'reserva' && row.needsMondaySync && <Button type="button" variant="outline"
+                className="min-h-11" disabled={Boolean(syncingId)} onClick={() => void syncWithMonday(row)}>
+                {syncingId === row.id ? 'Sincronizando…' : 'Sincronizar con Monday'}
+              </Button>}
+              <Button type="button" className="min-h-11" disabled={Boolean(syncingId)} onClick={() => setSelected(row)}>Recoger</Button>
+            </div>
           </article>)}
       </section>
     </div>
