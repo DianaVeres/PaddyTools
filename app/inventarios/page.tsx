@@ -4,6 +4,7 @@ import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from '
 import { ArrowLeft, Boxes, CheckCircle2, Download, Minus, Plus, ScanLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { normalizeInventoryCode } from '@/lib/inventory-catalog';
 import './inventory.css';
 
 type InventoryItem = {
@@ -50,7 +51,7 @@ export default function InventoriesPage() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const scanRef = useRef<HTMLInputElement>(null);
-  const lastScanRef = useRef({ barcode: '', at: 0 });
+  const lastScanRef = useRef({ sessionId: '', barcode: '', at: 0 });
   const scanInProgressRef = useRef(false);
 
   const totalUnits = useMemo(
@@ -117,16 +118,17 @@ export default function InventoriesPage() {
 
   async function saveScan(rawValue: string) {
     if (!active || active.status !== 'draft') return;
-    const value = rawValue.trim().replace(/\s+/g, '').toUpperCase();
+    const value = normalizeInventoryCode(rawValue);
     if (!value || scanInProgressRef.current) return;
     setBarcode('');
     const now = Date.now();
-    if (lastScanRef.current.barcode === value && now - lastScanRef.current.at < 900) {
+    const lastScan = lastScanRef.current;
+    if (lastScan.sessionId === active.id && lastScan.barcode === value && now - lastScan.at < 900) {
       setNotice(`${value} no se ha contado dos veces: lectura repetida demasiado rápida.`);
       requestAnimationFrame(() => scanRef.current?.focus());
       return;
     }
-    lastScanRef.current = { barcode: value, at: now };
+    lastScanRef.current = { sessionId: active.id, barcode: value, at: now };
     scanInProgressRef.current = true;
     setBusy(true);
     try {

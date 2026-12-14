@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { inventoryCatalog, inventoryItems, inventorySessions } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
@@ -10,26 +10,23 @@ const cleanBarcode = normalizeInventoryCode;
 
 async function sessionWithItems(id: string) {
   const db = getDb();
-  const [session] = await db
-    .select()
-    .from(inventorySessions)
-    .where(eq(inventorySessions.id, id))
-    .limit(1);
+  const [[session], rawItems] = await db.batch([
+    db.select().from(inventorySessions).where(eq(inventorySessions.id, id)).limit(1),
+    db.select().from(inventoryItems).where(eq(inventoryItems.sessionId, id))
+      .orderBy(desc(inventoryItems.lastScannedAt)),
+  ]);
   if (!session) return null;
-  const rawItems = await db
-    .select()
-    .from(inventoryItems)
-    .where(eq(inventoryItems.sessionId, id))
-    .orderBy(desc(inventoryItems.lastScannedAt));
-  const codes = [...new Set(rawItems.flatMap((item) => inventoryCodeCandidates(item.barcode)))];
+  const itemCodes = rawItems.map((item) => inventoryCodeCandidates(item.barcode));
+  const codes = [...new Set(itemCodes.flat())];
+  // D1 limita el número de parámetros de cada consulta. El JSON ocupa uno solo.
   const catalogRows = codes.length
-    ? await db.select().from(inventoryCatalog).where(inArray(inventoryCatalog.code, codes))
+    ? await db.select().from(inventoryCatalog)
+      .where(sql`${inventoryCatalog.code} IN (SELECT value FROM json_each(${JSON.stringify(codes)}))`)
     : [];
   const catalog = new Map(catalogRows.map((row) => [row.code, row]));
-  const items = rawItems.map((item) => {
-    const product = inventoryCodeCandidates(item.barcode)
-      .map((code) => catalog.get(code))
-      .find(Boolean);
+  const items = rawItems.map((item, index) => {
+    const code = itemCodes[index].find((candidate) => catalog.has(candidate));
+    const product = code ? catalog.get(code) : undefined;
     return {
       ...item,
       article: product?.article || '',
@@ -80,7 +77,7 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     const id = `INV-${crypto.randomUUID()}`;
-    await db.insert(inventorySessions).values({
+    const [session] = await db.insert(inventorySessions).values({
       id,
       warehouse,
       season,
@@ -90,11 +87,35 @@ export async function POST(request: NextRequest) {
       createdByName: sessionActor(user).displayName,
       createdAt: now,
       updatedAt: now,
-    });
-    return NextResponse.json({ session: await sessionWithItems(id) }, { status: 201 });
+    }).returning();
+    return NextResponse.json({ session: { ...session, items: [] } }, { status: 201 });
   }
 
   const sessionId = String(body.sessionId || '').trim();
+  if (action === 'scan') {
+    const barcode = cleanBarcode(body.barcode);
+    if (barcode) {
+      const timestamp = now.getTime();
+      const client = db.$client;
+      // D1 ejecuta el lote en una transacción. Los recuentos antiguos pueden
+      // tener duplicados, así que seguimos incrementando una sola línea.
+      const [, , sessionUpdate] = await client.batch([
+        client.prepare(`UPDATE inventory_items
+          SET quantity = quantity + 1, last_scanned_at = max(last_scanned_at, ?)
+          WHERE id = (SELECT id FROM inventory_items WHERE session_id = ? AND barcode = ? LIMIT 1)
+          AND EXISTS (SELECT 1 FROM inventory_sessions WHERE id = ? AND status = 'draft')`)
+          .bind(timestamp, sessionId, barcode, sessionId),
+        client.prepare(`INSERT INTO inventory_items (id, session_id, barcode, quantity, first_scanned_at, last_scanned_at)
+          SELECT ?, id, ?, 1, ?, ? FROM inventory_sessions WHERE id = ? AND status = 'draft'
+          AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE session_id = ? AND barcode = ?)`)
+          .bind(`INVI-${crypto.randomUUID()}`, barcode, timestamp, timestamp, sessionId, sessionId, barcode),
+        client.prepare("UPDATE inventory_sessions SET updated_at = max(updated_at, ?) WHERE id = ? AND status = 'draft'")
+          .bind(timestamp, sessionId),
+      ]);
+      if (sessionUpdate.meta.changes) return NextResponse.json({ session: await sessionWithItems(sessionId) });
+    }
+  }
+
   const [session] = await db
     .select()
     .from(inventorySessions)
@@ -108,41 +129,8 @@ export async function POST(request: NextRequest) {
       { status: 409 },
     );
 
-  if (action === 'scan') {
-    const barcode = cleanBarcode(body.barcode);
-    if (!barcode)
-      return NextResponse.json({ error: 'El código está vacío.' }, { status: 400 });
-    const [existing] = await db
-      .select()
-      .from(inventoryItems)
-      .where(
-        and(
-          eq(inventoryItems.sessionId, sessionId),
-          eq(inventoryItems.barcode, barcode),
-        ),
-      )
-      .limit(1);
-    if (existing) {
-      await db
-        .update(inventoryItems)
-        .set({ quantity: existing.quantity + 1, lastScannedAt: now })
-        .where(eq(inventoryItems.id, existing.id));
-    } else {
-      await db.insert(inventoryItems).values({
-        id: `INVI-${crypto.randomUUID()}`,
-        sessionId,
-        barcode,
-        quantity: 1,
-        firstScannedAt: now,
-        lastScannedAt: now,
-      });
-    }
-    await db
-      .update(inventorySessions)
-      .set({ updatedAt: now })
-      .where(eq(inventorySessions.id, sessionId));
-    return NextResponse.json({ session: await sessionWithItems(sessionId) });
-  }
+  if (action === 'scan')
+    return NextResponse.json({ error: 'El código está vacío.' }, { status: 400 });
 
   return NextResponse.json({ error: 'Acción no reconocida.' }, { status: 400 });
 }
@@ -171,9 +159,10 @@ export async function PATCH(request: NextRequest) {
         { status: 409 },
       );
     const items = await db
-      .select()
+      .select({ id: inventoryItems.id })
       .from(inventoryItems)
-      .where(eq(inventoryItems.sessionId, sessionId));
+      .where(eq(inventoryItems.sessionId, sessionId))
+      .limit(1);
     if (!items.length)
       return NextResponse.json({ error: 'El inventario está vacío.' }, { status: 400 });
     await db
@@ -194,9 +183,10 @@ export async function PATCH(request: NextRequest) {
 
   if (action === 'close') {
     const items = await db
-      .select()
+      .select({ id: inventoryItems.id })
       .from(inventoryItems)
-      .where(eq(inventoryItems.sessionId, sessionId));
+      .where(eq(inventoryItems.sessionId, sessionId))
+      .limit(1);
     if (!items.length)
       return NextResponse.json(
         { error: 'No puedes cerrar un inventario vacío.' },
