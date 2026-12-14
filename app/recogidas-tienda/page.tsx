@@ -8,7 +8,8 @@ import { foldSearchText } from '@/lib/global-search';
 import '../preparar-pedidos/preparar-pedidos.css';
 
 type Pickup = { id: string; orderNumber: string; customerName: string; details: string[] } &
-  ({ kind: 'pedido'; orderId: number; completedAt: string } | { kind: 'reserva'; needsMondaySync?: boolean } | { kind: 'incidencia' });
+  ({ kind: 'pedido'; orderId: number; completedAt: string } |
+    { kind: 'reserva'; needsMondaySync?: boolean; canUndoPreparation?: boolean; undoPending?: boolean } | { kind: 'incidencia' });
 const labels = { pedido: 'Pedido', reserva: 'Reserva', incidencia: 'Incidencia' };
 
 export default function StorePickupsPage() {
@@ -17,6 +18,7 @@ export default function StorePickupsPage() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [syncingId, setSyncingId] = useState('');
+  const [undoingId, setUndoingId] = useState('');
   const [notice, setNotice] = useState('');
 
   async function load(signal?: AbortSignal) {
@@ -59,8 +61,29 @@ export default function StorePickupsPage() {
     } finally { setSyncingId(''); }
   }
 
+  async function undoPreparation(row: Pickup) {
+    if (!window.confirm(`¿Deshacer la preparación de ${row.orderNumber}? Las prendas pendientes volverán a Preparar reservas.`)) return;
+    setUndoingId(row.id);
+    setNotice('');
+    try {
+      const response = await fetch('/api/store-pickups', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: row.id, action: 'undo-preparation' }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || 'No se pudo deshacer la preparación.');
+      await load();
+      setNotice(`Reserva ${row.orderNumber} devuelta a Preparar reservas y marcada en Monday como PARA PREPARAR.`);
+    } catch (error) {
+      await load();
+      setNotice(error instanceof Error ? error.message : 'No se pudo deshacer la preparación.');
+    } finally { setUndoingId(''); }
+  }
+
   const key = foldSearchText(query);
   const visible = rows.filter((row) => foldSearchText(row.orderNumber).includes(key) || foldSearchText(row.customerName).includes(key));
+  const changing = Boolean(syncingId || undoingId);
 
   return <main className="order-preparation-page min-h-screen">
     <header className="order-preparation-topbar"><a href="/">← PaddyTools</a><strong>Recogidas en tienda</strong></header>
@@ -71,7 +94,7 @@ export default function StorePickupsPage() {
           <label className="grid min-w-0 flex-1 gap-1">Referencia o nombre del cliente
             <Input value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
-          <Button type="button" variant="outline" disabled={loading || Boolean(syncingId)} onClick={() => void load()}>Actualizar</Button>
+          <Button type="button" variant="outline" disabled={loading || changing} onClick={() => void load()}>Actualizar</Button>
         </div>
         {notice && <p role="status">{notice}</p>}
         {loading ? <p>Cargando recogidas…</p> : !visible.length ? <p>No hay recogidas pendientes para esta búsqueda.</p> :
@@ -83,11 +106,16 @@ export default function StorePickupsPage() {
               </ul></details>}
             </div>
             <div className="flex flex-wrap gap-2">
-              {row.kind === 'reserva' && row.needsMondaySync && <Button type="button" variant="outline"
-                className="min-h-11" disabled={Boolean(syncingId)} onClick={() => void syncWithMonday(row)}>
+              {row.kind === 'reserva' && row.needsMondaySync && !row.undoPending && <Button type="button" variant="outline"
+                className="min-h-11" disabled={changing} onClick={() => void syncWithMonday(row)}>
                 {syncingId === row.id ? 'Sincronizando…' : 'Sincronizar con Monday'}
               </Button>}
-              <Button type="button" className="min-h-11" disabled={Boolean(syncingId)} onClick={() => setSelected(row)}>Recoger</Button>
+              {row.kind === 'reserva' && row.canUndoPreparation && <Button type="button" variant="outline"
+                className="min-h-11" disabled={changing} onClick={() => void undoPreparation(row)}>
+                {undoingId === row.id ? 'Deshaciendo…' : 'Deshacer preparación'}
+              </Button>}
+              <Button type="button" className="min-h-11" disabled={changing || (row.kind === 'reserva' && row.undoPending)}
+                onClick={() => setSelected(row)}>Recoger</Button>
             </div>
           </article>)}
       </section>

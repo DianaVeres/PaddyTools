@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createMondayReservation, mondayReservationValues } from '../lib/monday-write.ts';
 
-import { markMondayReservationPrepared, mondayReservationDelivery } from '../lib/monday-reservation-delivery.ts';
+import { markMondayReservationPrepared, mondayReservationDelivery, restoreMondayReservationToPrepare } from '../lib/monday-reservation-delivery.ts';
 
 import { canPrepareReservation, isStorePickupReservation } from '../lib/reservation-preparation.ts';
 
@@ -113,6 +113,12 @@ try {
     date_mm458zp2: { date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date()) },
   });
   assert.equal(createLabels, false);
+
+  await restoreMondayReservationToPrepare({ id: '789', status: 'PREPARADA PARA RECOGER' }, 'TOKEN');
+  assert.deepEqual(delivered, { color_mm455nq5: { label: 'PARA PREPARAR' } });
+  const afterUndo = mutationCount;
+  await restoreMondayReservationToPrepare({ id: '789', status: 'PARA PREPARAR' }, 'TOKEN');
+  assert.equal(mutationCount, afterUndo);
 
   await assert.rejects(
     mondayReservationValues({ school: 'PURISIMA' }, 'TOKEN'),

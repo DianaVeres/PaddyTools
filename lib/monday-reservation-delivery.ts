@@ -18,6 +18,13 @@ export async function markMondayReservationPrepared(row: { id: string; status: s
   }, true);
 }
 
+export async function restoreMondayReservationToPrepare(row: { id: string; status: string }, token: string) {
+  if (searchKey(row.status) === 'PARA PREPARAR') return;
+  await changeReservationValues(token, row.id, {
+    [MONDAY_RESERVATION_COLUMNS.status]: { label: 'PARA PREPARAR' },
+  });
+}
+
 export async function mondayReservationDelivery(token: string) {
   const board = MONDAY_BOARDS[0].id;
   const column = MONDAY_RESERVATION_COLUMNS.status;

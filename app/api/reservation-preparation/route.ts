@@ -2,7 +2,7 @@ import { markMondayReservationPrepared, mondayReservationDelivery } from '@/lib/
 import { prepareCatalogBarcode } from '@/lib/preparation-barcode';
 import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
-import { listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
+import { isStorePickupUndoInProgress, listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
 import { recordPreparedDispatch } from '@/lib/prepared-dispatch-history';
 import { sessionActor } from '@/lib/session-operator';
 import { getSessionUser } from '@/lib/auth';
@@ -61,6 +61,10 @@ export async function POST(request: Request) {
         });
         if (store) {
           if (row.podDelivered.trim().toUpperCase() === 'OK') { failedIds.push(id); continue; }
+          const pickup = await env.DB.prepare('SELECT source, collected_at FROM store_pickup_queue WHERE id = ?')
+            .bind('reserva:' + id).first<{ source: string; collected_at: number | null }>();
+          if (pickup?.collected_at || (pickup && isStorePickupUndoInProgress(pickup.source))) { failedIds.push(id); continue; }
+          if (pickup?.source === 'preparation') { queuedIds.push(id); continue; }
           await markMondayReservationPrepared(row, token);
           await env.DB.batch([queueStorePickup({ id: 'reserva:' + id, kind: 'reserva', reference, customer: row.customer,
             details: [row.articleDescription || row.article || row.code, row.size, quantity + ' uds.'].filter(Boolean).join(' · ') }), history]);

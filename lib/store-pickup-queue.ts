@@ -15,16 +15,24 @@ export type PendingStorePickup = {
   source: string;
 };
 
+export const isStorePickupUndoInProgress = (source: string) =>
+  source === 'undo-pending' || source.startsWith('undoing:');
+
 export function queueStorePickup(entry: Omit<PendingStorePickup, 'created_at' | 'collected_at' | 'source'> & { source?: 'monday-pod' | 'incident-form' }) {
   return env.DB.prepare(`INSERT INTO store_pickup_queue (id, kind, reference, customer, details, created_at, source)
-    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET reference = excluded.reference, customer = excluded.customer, details = excluded.details
-    WHERE store_pickup_queue.source = 'incident-form' AND excluded.source = 'incident-form' AND store_pickup_queue.collected_at IS NULL`)
+    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET reference = excluded.reference,
+      customer = excluded.customer, details = excluded.details, source = excluded.source,
+      created_at = CASE WHEN store_pickup_queue.source = 'undone' THEN excluded.created_at ELSE store_pickup_queue.created_at END
+    WHERE store_pickup_queue.collected_at IS NULL AND (
+      (store_pickup_queue.source = 'incident-form' AND excluded.source = 'incident-form') OR
+      (store_pickup_queue.source = 'undone' AND excluded.source = 'preparation')
+    )`)
     .bind(entry.id, entry.kind, entry.reference, entry.customer, entry.details, Date.now(), entry.source ?? 'preparation');
 }
 
 export async function listPendingStorePickups() {
   const { results } = await env.DB.prepare(
-    'SELECT * FROM store_pickup_queue WHERE collected_at IS NULL ORDER BY created_at DESC, id',
+    "SELECT * FROM store_pickup_queue WHERE collected_at IS NULL AND source <> 'undone' ORDER BY created_at DESC, id",
   ).all<PendingStorePickup>();
   return results;
 }
