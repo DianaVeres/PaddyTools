@@ -60,6 +60,7 @@ import {
   shippingReferences,
 } from '@/lib/global-search';
 import { printStandaloneLabel } from '@/lib/label-print';
+import { reservationLabelDestination } from '@/lib/reservation-preparation';
 import { createIncidentHref } from '@/lib/incident-navigation';
 import {
   createDeliveryEmailDraft,
@@ -1078,7 +1079,7 @@ export default function Home() {
             : `PRENDA ESPECIAL ${reference}`,
           `NOMBRE: ${record.customer || 'SIN NOMBRE'}`,
           `FECHA: ${shownDate}`,
-          `COLEGIO: ${record.school || 'SIN COLEGIO'}`,
+          reservationLabelDestination(record, 'SIN COLEGIO'),
         ],
         reference,
       );

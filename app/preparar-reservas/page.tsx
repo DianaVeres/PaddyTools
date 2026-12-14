@@ -15,7 +15,7 @@ import { beginAutomaticWork, cancelAutomaticWork, completeAutomaticWork, readAut
 import { printStandaloneLabel } from '@/lib/label-print';
 import { mondayReservationBaseReference } from '@/lib/monday-mapping';
 import { reservationArticleCodeFromSku } from '@/lib/reservation-prefill';
-import { canPrepareReservation, isStorePickupReservation, reservationBarcodeMatches, reservationPendingUnits, reservationReference, reservationSizeLabel } from '@/lib/reservation-preparation';
+import { canPrepareReservation, isStorePickupReservation, reservationBarcodeMatches, reservationLabelDestination, reservationPendingUnits, reservationReference, reservationSizeLabel } from '@/lib/reservation-preparation';
 import '../preparar-pedidos/preparar-pedidos.css';
 
 const article = (row: Reservation) => row.articleDescription || row.article || row.code;
@@ -273,7 +273,7 @@ export default function PrepareReservationsPage() {
               <Button type="button" variant="outline" disabled={saving} onClick={() => {
                 void printStandaloneLabel([
                   `RESERVA ${row.reference}`, `NOMBRE: ${row.customer}`,
-                  `ARTÍCULO: ${article(row)} · ${row.size}`, `COLEGIO: ${row.school}`,
+                  `ARTÍCULO: ${article(row)} · ${row.size}`, reservationLabelDestination(row),
                 ], row.reference, 'ESCANEAR RESERVA').catch(() => setNotice('No se pudo abrir la etiqueta.'));
               }}>Imprimir etiqueta</Button>
             </article>

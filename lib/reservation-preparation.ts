@@ -37,6 +37,15 @@ export function isStorePickupReservation(value: string) {
     && !/\b(?:COLEGIO|DOMICILIO)\b/.test(observations);
 }
 
+export function reservationLabelDestination(
+  record: { kind: 'reserva' | 'prenda'; observations: string; school: string },
+  schoolFallback = '',
+) {
+  return record.kind === 'reserva' && isStorePickupReservation(record.observations)
+    ? 'RECOGIDA EN TIENDA'
+    : `COLEGIO: ${record.school || schoolFallback}`;
+}
+
 export function deliveredReservationLabel(labels: string[]) {
   return labels.find((label) => searchKey(label) === 'ENTREGADO ENVIADO')
     ?? labels.find((label) => searchKey(label) === 'RESERVA ENTREGADA ENVIADA');

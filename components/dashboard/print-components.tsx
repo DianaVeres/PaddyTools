@@ -8,6 +8,7 @@ import {
   type IncidentRecord as Incident,
 } from '@/lib/incident-record';
 import type { DashboardMondayRecord as MondayRecord } from '@/lib/dashboard-types';
+import { reservationLabelDestination } from '@/lib/reservation-preparation';
 
 const labelSizeFor = (text: string) =>
   text.length > 46
@@ -207,7 +208,7 @@ export function ReservationLabel({ record }: { record: MondayRecord }) {
       : `PRENDA ESPECIAL ${record.reference || record.id}`,
     `NOMBRE: ${record.customer || 'SIN NOMBRE'}`,
     `FECHA: ${printDate(record.updatedAt)}`,
-    `COLEGIO: ${record.school || 'SIN COLEGIO'}`,
+    reservationLabelDestination(record, 'SIN COLEGIO'),
   ];
   return (
     <article className="reservation-label">
