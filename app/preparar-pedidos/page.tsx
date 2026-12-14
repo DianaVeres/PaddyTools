@@ -28,7 +28,8 @@ import {
   type DeliveryEmailDraft,
 } from '@/lib/delivery-message';
 import { buildEmailLink, buildWhatsAppLink } from '@/lib/contact-links';
-import { barcodeMatchesPreparationItem } from '@/lib/order-preparation-catalog';
+import { findPreparationItemByBarcode, indexPreparationBarcodes } from '@/lib/order-preparation-catalog';
+import { normalizeInventoryCode } from '@/lib/inventory-catalog';
 import { fetchSessionUser } from '@/lib/dashboard-api';
 import {
   beginAutomaticWork,
@@ -119,7 +120,7 @@ export default function PrepararPedidosPage() {
   const [archivingOrderId, setArchivingOrderId] = useState<number | null>(null);
   const [reopeningOrderId, setReopeningOrderId] = useState<number | null>(null);
   const scanInputRef = useRef<HTMLInputElement>(null);
-  const lastScanRef = useRef({ code: '', at: 0 });
+  const lastScanRef = useRef({ orderId: 0, code: '', at: 0 });
 
   async function loadOrders() {
     setLoading(true);
@@ -163,18 +164,34 @@ export default function PrepararPedidosPage() {
       .catch(() => window.location.assign('/login'));
   }, []);
 
+  const orderIndex = useMemo(() => {
+    const byId = new Map<number, PreparationOrder>();
+    const byNumber = new Map<string, PreparationOrder>();
+    const entries = orders.map((order) => {
+      const number = order.number.toUpperCase();
+      if (!byId.has(order.id)) byId.set(order.id, order);
+      if (!byNumber.has(number)) byNumber.set(number, order);
+      return {
+        order,
+        searchNumber: order.number.toLowerCase(),
+        searchCustomer: order.customer.toLowerCase(),
+        units: order.items.reduce((sum, item) => sum + item.quantity, 0),
+        date: order.dateCreated ? new Date(order.dateCreated).toLocaleString('es-ES') : 'Sin fecha',
+      };
+    });
+    return { byId, byNumber, entries };
+  }, [orders]);
   const visibleOrders = useMemo(() => {
     const term = reference.trim().toLowerCase();
-    if (!term) return orders;
-    return orders.filter(
-      (order) =>
-        order.number.toLowerCase().includes(term) ||
-        order.customer.toLowerCase().includes(term),
+    if (!term) return orderIndex.entries;
+    return orderIndex.entries.filter(
+      (entry) => entry.searchNumber.includes(term) || entry.searchCustomer.includes(term),
     );
-  }, [orders, reference]);
-  const selectedOrder = useMemo(
-    () => orders.find((order) => order.id === selectedOrderId) || null,
-    [orders, selectedOrderId],
+  }, [orderIndex, reference]);
+  const selectedOrder = selectedOrderId === null ? null : orderIndex.byId.get(selectedOrderId) ?? null;
+  const selectedBarcodes = useMemo(
+    () => indexPreparationBarcodes(selectedOrder?.items ?? []),
+    [selectedOrder],
   );
   const selectedCounts = selectedOrderId ? scanned[selectedOrderId] || {} : {};
 
@@ -201,16 +218,15 @@ export default function PrepararPedidosPage() {
 
   function registerScan(rawCode: string) {
     if (!selectedOrder || scanAlert) return;
-    const code = rawCode.trim().replace(/\s+/g, '').toUpperCase();
+    const code = normalizeInventoryCode(rawCode);
     setScanCode('');
     if (!code) return;
     const now = Date.now();
-    if (lastScanRef.current.code === code && now - lastScanRef.current.at < 900)
+    const lastScan = lastScanRef.current;
+    if (lastScan.orderId === selectedOrder.id && lastScan.code === code && now - lastScan.at < 900)
       return;
-    lastScanRef.current = { code, at: now };
-    const item = selectedOrder.items.find((candidate) =>
-      barcodeMatchesPreparationItem(candidate.barcodes, code),
-    );
+    lastScanRef.current = { orderId: selectedOrder.id, code, at: now };
+    const item = findPreparationItemByBarcode(selectedBarcodes, rawCode);
     if (!item) {
       setScanAlert('PRODUCTO ERRONEO');
       return;
@@ -266,7 +282,7 @@ export default function PrepararPedidosPage() {
   function showOrder(event: FormEvent) {
     event.preventDefault();
     const value = reference.trim().toUpperCase();
-    const match = orders.find((order) => order.number.toUpperCase() === value);
+    const match = orderIndex.byNumber.get(value);
     if (match) openOrder(match);
   }
 
@@ -699,40 +715,28 @@ export default function PrepararPedidosPage() {
               </p>
             )}
             <div className="accepted-order-list">
-              {visibleOrders.map((order) => {
-                const units = order.items.reduce(
-                  (sum, item) => sum + item.quantity,
-                  0,
-                );
-                return (
-                  <article key={order.id}>
-                    <button
-                      className="accepted-order-summary"
-                      onClick={() => openOrder(order)}
-                    >
-                      <span>
-                        <b>#{order.number}</b>
-                        <small>{order.customer || 'Cliente sin nombre'}</small>
-                      </span>
-                      <span>
-                        <b>{units} uds.</b>
-                        <small>{order.items.length} productos</small>
-                      </span>
-                      <span>
-                        <b>{order.total}</b>
-                        <small>
-                          {order.dateCreated
-                            ? new Date(order.dateCreated).toLocaleString(
-                                'es-ES',
-                              )
-                            : 'Sin fecha'}
-                        </small>
-                      </span>
-                      <strong>Abrir pedido</strong>
-                    </button>
-                  </article>
-                );
-              })}
+              {visibleOrders.map(({ order, units, date }) => (
+                <article key={order.id}>
+                  <button
+                    className="accepted-order-summary"
+                    onClick={() => openOrder(order)}
+                  >
+                    <span>
+                      <b>#{order.number}</b>
+                      <small>{order.customer || 'Cliente sin nombre'}</small>
+                    </span>
+                    <span>
+                      <b>{units} uds.</b>
+                      <small>{order.items.length} productos</small>
+                    </span>
+                    <span>
+                      <b>{order.total}</b>
+                      <small>{date}</small>
+                    </span>
+                    <strong>Abrir pedido</strong>
+                  </button>
+                </article>
+              ))}
             </div>
           </section>
         )}

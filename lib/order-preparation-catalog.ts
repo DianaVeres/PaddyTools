@@ -1,4 +1,4 @@
-import { inventoryCodeCandidates } from './inventory-catalog';
+import { inventoryCodeCandidates } from './inventory-catalog.ts';
 
 export type PreparationCatalogRow = {
   code: string;
@@ -41,22 +41,26 @@ export function preparationSkuParts(sku: string) {
   };
 }
 
-function rowMatchesArticleAndSize(
-  row: PreparationCatalogRow,
-  item: PreparationCatalogItem,
-) {
-  const sku = preparationSkuParts(item.sku);
-  if (!sku.article || normalizedText(row.article) !== sku.article) return false;
-  const expectedSize = normalizedSize(item.size) || normalizedSize(sku.size);
-  return !expectedSize || normalizedSize(row.size) === expectedSize;
+export function indexPreparationCatalog(rows: PreparationCatalogRow[]) {
+  const byArticle = new Map<string, PreparationCatalogRow[]>();
+  for (const row of rows) {
+    const article = normalizedText(row.article);
+    const matches = byArticle.get(article);
+    if (matches) matches.push(row);
+    else byArticle.set(article, [row]);
+  }
+  return byArticle;
 }
 
 export function barcodesForPreparationItem(
   item: PreparationCatalogItem,
-  rows: PreparationCatalogRow[],
+  catalog: ReturnType<typeof indexPreparationCatalog>,
 ) {
   const sku = preparationSkuParts(item.sku);
-  const articleRows = rows.filter((row) => rowMatchesArticleAndSize(row, item));
+  if (!sku.article) return [];
+  const rows = catalog.get(sku.article) ?? [];
+  const expectedSize = normalizedSize(item.size) || normalizedSize(sku.size);
+  const articleRows = expectedSize ? rows.filter((row) => normalizedSize(row.size) === expectedSize) : rows;
   const exactColorRows = articleRows.filter((row) =>
     [row.color, row.colorDescription].some(
       (value) => normalizedText(value) === sku.color,
@@ -81,14 +85,26 @@ export function barcodesForPreparationItem(
   return [...codes];
 }
 
-export function barcodeMatchesPreparationItem(
-  barcodes: string[],
+export function indexPreparationBarcodes<T extends { barcodes: string[] }>(items: readonly T[]) {
+  const byCode = new Map<string, { item: T; position: number }>();
+  items.forEach((item, position) => {
+    for (const barcode of item.barcodes) {
+      for (const code of inventoryCodeCandidates(barcode)) {
+        if (!byCode.has(code)) byCode.set(code, { item, position });
+      }
+    }
+  });
+  return byCode;
+}
+
+export function findPreparationItemByBarcode<T>(
+  byCode: ReadonlyMap<string, { item: T; position: number }>,
   scanned: unknown,
 ) {
-  const allowed = new Set(
-    barcodes.flatMap((code) => inventoryCodeCandidates(code)),
-  );
-  return inventoryCodeCandidates(scanned).some((candidate) =>
-    allowed.has(candidate),
-  );
+  let first: { item: T; position: number } | undefined;
+  for (const code of inventoryCodeCandidates(scanned)) {
+    const match = byCode.get(code);
+    if (match && (!first || match.position < first.position)) first = match;
+  }
+  return first?.item;
 }
