@@ -144,7 +144,7 @@ async function loadOrdersWithPreparationStatus(status: string, config: Record<st
   let firstResponse = await wooFetch(`${path}&page=1`, config);
   if (firstResponse.status >= 500) {
     const after = new Date(Date.now() - 366 * 24 * 60 * 60 * 1000).toISOString();
-    path = `orders?status=any&after=${encodeURIComponent(after)}&per_page=100&orderby=date&order=asc`;
+    path = `orders?after=${encodeURIComponent(after)}&per_page=100&orderby=date&order=asc`;
     filterStatusLocally = true;
     firstResponse = await wooFetch(`${path}&page=1`, config);
   }
