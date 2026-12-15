@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/db';
 import { orderNotes, orderReturns } from '@/db/schema';
@@ -91,6 +91,15 @@ export async function POST(request: NextRequest) {
     const units = quantity ?? 1;
     if (typeof units !== 'number' || !Number.isSafeInteger(units) || units < 1 || units > item.quantity)
       return error('Indica una cantidad entre 1 y las unidades de este artículo en el pedido.', 400);
+    if (kind === 'return') {
+      const [duplicate] = await db.select({ id: orderReturns.id }).from(orderReturns).where(and(
+        eq(orderReturns.orderId, detail.id),
+        eq(orderReturns.itemName, item.name),
+        eq(orderReturns.size, item.size),
+      )).limit(1);
+      if (duplicate)
+        return error('Esta prenda ya figura como devolución recibida. Elimina el registro anterior si necesitas corregirlo.', 409);
+    }
     const now = new Date();
     const note = db.insert(orderNotes).values({
       id, orderNumber: normalizeOrderNoteReference(detail.number), kind: 'nota',
@@ -150,5 +159,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, incidentCreated: true });
   } catch {
     return error('No se pudo guardar la recepción. Puedes volver a intentarlo.', 502);
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const user = await getSessionUser(request);
+  if (!user?.permissions.includes('detalle') || !user.permissions.includes('pedidos'))
+    return error('Sin permiso para eliminar devoluciones.', 403);
+  try {
+    const body = await request.json() as { id?: unknown };
+    if (typeof body.id !== 'string' || !/^RECEPCION-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id))
+      return error('La devolución no es válida.', 400);
+    const db = getDb();
+    const [existing] = await db.select({ id: orderReturns.id }).from(orderReturns)
+      .where(eq(orderReturns.id, body.id)).limit(1);
+    if (!existing) return error('La devolución ya no existe.', 404);
+    await db.batch([
+      db.delete(orderReturns).where(eq(orderReturns.id, body.id)),
+      db.delete(orderNotes).where(eq(orderNotes.id, body.id)),
+    ]);
+    return NextResponse.json({ deleted: true, id: body.id });
+  } catch {
+    return error('No se pudo eliminar la devolución.', 502);
   }
 }
