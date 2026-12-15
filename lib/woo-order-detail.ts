@@ -74,7 +74,7 @@ const checkedValue = (value: unknown) =>
       .toLowerCase(),
   );
 
-function returnAttendedMeta(order: WooOrder) {
+function returnAttendedMeta(order: Pick<WooOrder, 'meta_data'>) {
   return order.meta_data?.find((meta) => {
     const key = meta.key
       .normalize('NFD')
@@ -87,16 +87,44 @@ function returnAttendedMeta(order: WooOrder) {
 const fetchEditableWooOrder = (orderId: number, config: Record<string, string>) =>
   wooFetch(`orders/${orderId}?context=edit&_=${Date.now()}`, config);
 
-export async function loadWooReturnDetails(orderId: number, config: Record<string, string>) {
-  const response = await fetchEditableWooOrder(orderId, config);
-  if (!response.ok) throw new Error(`WooCommerce respondió ${response.status}.`);
-  const order = await response.json() as WooOrder;
-  if (Number(order.id) !== orderId) throw new Error('No coincide el pedido de WooCommerce.');
+type WooReturnOrder = Pick<WooOrder, 'id' | 'billing' | 'date_created' | 'meta_data'>;
+
+function formatWooReturnDetails(order: WooReturnOrder) {
   return {
     customer: clean(`${order.billing?.first_name ?? ''} ${order.billing?.last_name ?? ''}`),
     date: clean(order.date_created).slice(0, 10),
     attended: checkedValue(returnAttendedMeta(order)?.value),
   };
+}
+
+export async function loadWooReturnDetails(orderId: number, config: Record<string, string>) {
+  const response = await fetchEditableWooOrder(orderId, config);
+  if (!response.ok) throw new Error(`WooCommerce respondió ${response.status}.`);
+  const order = await response.json() as WooReturnOrder;
+  if (Number(order.id) !== orderId) throw new Error('No coincide el pedido de WooCommerce.');
+  return formatWooReturnDetails(order);
+}
+
+export async function loadWooReturnDetailsBatch(orderIds: number[], config: Record<string, string>) {
+  const params = new URLSearchParams({
+    include: orderIds.join(','),
+    per_page: String(orderIds.length),
+    context: 'edit',
+    _fields: 'id,billing.first_name,billing.last_name,date_created,meta_data',
+    _: String(Date.now()),
+  });
+  const response = await wooFetch(`orders?${params}`, config);
+  if (!response.ok) throw new Error(`WooCommerce respondió ${response.status}.`);
+  const orders = await response.json() as WooReturnOrder[];
+  const requested = new Set(orderIds);
+  const details = new Map<number, ReturnType<typeof formatWooReturnDetails>>();
+  for (const order of orders) {
+    const id = Number(order.id);
+    if (requested.has(id) && order.billing && typeof order.date_created === 'string' && Array.isArray(order.meta_data)) {
+      details.set(id, formatWooReturnDetails(order));
+    }
+  }
+  return details;
 }
 
 // Solo se consideran nombres y metadatos identificados como colegio.

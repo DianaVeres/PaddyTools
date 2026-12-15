@@ -2,7 +2,7 @@ import { desc } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { orderReturns } from '@/db/schema';
 import { foldSearchText } from '@/lib/global-search';
-import { loadWooReturnDetails } from '@/lib/woo-order-detail';
+import { loadWooReturnDetails, loadWooReturnDetailsBatch } from '@/lib/woo-order-detail';
 
 const pageSize = 50;
 
@@ -23,10 +23,19 @@ export async function listReceivedReturns(
     const batch = await db.select().from(orderReturns)
       .orderBy(desc(orderReturns.receivedAt), desc(orderReturns.id))
       .limit(filtered ? pageSize : pageSize + 1).offset(offset);
-    const ids = [...new Set(batch.slice(0, filtered ? pageSize : pageSize + 1).map((row) => row.orderId))]
+    const ids = [...new Set(batch.map((row) => row.orderId))]
       .filter((id) => !orders.has(id));
-    for (let start = 0; start < ids.length; start += 8) {
-      await Promise.all(ids.slice(start, start + 8).map(async (id) => {
+    if (ids.length > 1) {
+      try {
+        const details = await loadWooReturnDetailsBatch(ids, config);
+        for (const [id, order] of details) orders.set(id, order);
+      } catch {
+        // The individual endpoint remains available if the collection query fails.
+      }
+    }
+    const remaining = ids.filter((id) => !orders.has(id));
+    for (let start = 0; start < remaining.length; start += 8) {
+      await Promise.all(remaining.slice(start, start + 8).map(async (id) => {
         try {
           orders.set(id, await loadWooReturnDetails(id, config));
         } catch {
