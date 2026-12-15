@@ -9,13 +9,14 @@ const normalize = (value: string) =>
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get('order') ?? '';
-  if (!normalize(query))
+  const reference = normalize(query);
+  if (!reference)
     return NextResponse.json(
       { error: 'Introduce un número de pedido.' },
       { status: 400 },
     );
   try {
-    const matches = await findPackingListMatches(normalize(query));
+    const matches = await findPackingListMatches(reference, request.nextUrl.searchParams.get('exact') === '1');
     return NextResponse.json({
       order: query,
       matches,

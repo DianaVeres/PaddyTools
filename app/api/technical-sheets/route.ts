@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc, eq, like, or } from 'drizzle-orm';
+import { asc, eq, like, or, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import {
   stmTechnicalSheetColors,
@@ -8,6 +8,8 @@ import {
 } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
 import { env } from 'cloudflare:workers';
+
+const searchLimit = 100;
 
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
@@ -36,27 +38,31 @@ export async function GET(request: NextRequest) {
   const db = getDb();
   const code = request.nextUrl.searchParams.get('code')?.trim();
   if (code) {
-    const [sheet] = await db
-      .select()
+    const sheetId = db
+      .select({ id: stmTechnicalSheets.id })
       .from(stmTechnicalSheets)
       .where(eq(stmTechnicalSheets.code, code))
+      .orderBy(sql`rowid`)
       .limit(1);
+    const [[sheet], colors, sections] = await db.batch([
+      db.select()
+        .from(stmTechnicalSheets)
+        .where(eq(stmTechnicalSheets.id, sheetId)),
+      db.select()
+        .from(stmTechnicalSheetColors)
+        .where(eq(stmTechnicalSheetColors.technicalSheetId, sheetId))
+        .orderBy(asc(stmTechnicalSheetColors.position)),
+      db.select()
+        .from(stmTechnicalSheetSections)
+        .where(eq(stmTechnicalSheetSections.technicalSheetId, sheetId))
+        .orderBy(
+          asc(stmTechnicalSheetSections.section),
+          asc(stmTechnicalSheetSections.sourceTable),
+          asc(stmTechnicalSheetSections.rowIndex),
+        ),
+    ]);
     if (!sheet)
       return NextResponse.json({ error: 'Ficha técnica no encontrada.' }, { status: 404 });
-    const colors = await db
-      .select()
-      .from(stmTechnicalSheetColors)
-      .where(eq(stmTechnicalSheetColors.technicalSheetId, sheet.id))
-      .orderBy(asc(stmTechnicalSheetColors.position));
-    const sections = await db
-      .select()
-      .from(stmTechnicalSheetSections)
-      .where(eq(stmTechnicalSheetSections.technicalSheetId, sheet.id))
-      .orderBy(
-        asc(stmTechnicalSheetSections.section),
-        asc(stmTechnicalSheetSections.sourceTable),
-        asc(stmTechnicalSheetSections.rowIndex),
-      );
     return NextResponse.json({ sheet: { ...sheet, colors, sections } });
   }
 
@@ -84,6 +90,9 @@ export async function GET(request: NextRequest) {
         : undefined,
     )
     .orderBy(asc(stmTechnicalSheets.code))
-    .limit(100);
-  return NextResponse.json({ sheets, truncated: sheets.length === 100 });
+    .limit(searchLimit + 1);
+  return NextResponse.json({
+    sheets: sheets.slice(0, searchLimit),
+    truncated: sheets.length > searchLimit,
+  });
 }

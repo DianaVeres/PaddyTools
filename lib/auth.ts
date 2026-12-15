@@ -169,6 +169,12 @@ export async function listStoreOperators(): Promise<SessionOperator[]> {
   return results.map((row) => ({ email: row.email, displayName: row.display_name }));
 }
 
+export async function getStoreOperator(email: string): Promise<SessionOperator | null> {
+  return database().prepare(
+    'SELECT email, display_name AS displayName FROM store_operators WHERE email = ?',
+  ).bind(email).first<SessionOperator>();
+}
+
 export async function createStoreOperator(displayName: string, nameKey: string) {
   const email = `tienda+${crypto.randomUUID()}@paddy.es`;
   const { meta } = await database().prepare(

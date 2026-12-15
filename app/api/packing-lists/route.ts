@@ -34,12 +34,8 @@ export async function GET(request: NextRequest) {
 
   const from = request.nextUrl.searchParams.get('from')?.slice(0, 10) || '';
   const to = request.nextUrl.searchParams.get('to')?.slice(0, 10) || '';
-  const rows = await listPackingLists();
-  const filtered = rows.filter(
-    (row) =>
-      (!from || row.shippingDate >= from) && (!to || row.shippingDate <= to),
-  );
-  return NextResponse.json(filtered, {
+  const rows = await listPackingLists(from, to);
+  return NextResponse.json(rows, {
     headers: { 'cache-control': 'no-store, no-cache, must-revalidate' },
   });
 }

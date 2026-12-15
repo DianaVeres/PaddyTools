@@ -212,7 +212,7 @@ export default function TechnicalSheetsPage() {
     </header>
     <section className="technical-shell">
       <div className="technical-title"><p>ARTÍCULOS STM</p><h1>Fichas técnicas</h1><span>Busca por código o por descripción del artículo.</span></div>
-      <form className="technical-search" onSubmit={submit}><Search /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ej. 1009 o vestido invierno" autoFocus /><Button disabled={loading}>Buscar</Button></form>
+      <form className="technical-search" onSubmit={submit}><Search /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ej. 1009 o vestido invierno" autoFocus /><Button type="submit" disabled={loading}>Buscar</Button></form>
       {notice && <p className="technical-notice">{notice}</p>}
       {sheet ? <section className="technical-detail print-sheet">
         <div className="technical-detail-heading"><div><p>FICHA STM · TEMPORADA {sheet.season || '—'}</p><h2>{sheet.code} · {sheet.description}</h2></div><div className="technical-detail-actions"><Button variant="outline" onClick={printTechnicalSheet}><Printer /> Imprimir completa</Button><Button onClick={downloadCompleteSheet}><Download /> Descargar todos los datos</Button><button onClick={() => setSheet(null)} aria-label="Cerrar ficha"><X /></button></div></div>

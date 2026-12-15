@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StorePickupDialog } from '@/components/order-preparation/store-pickup-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -81,8 +81,17 @@ export default function StorePickupsPage() {
     } finally { setUndoingId(''); }
   }
 
-  const key = foldSearchText(query);
-  const visible = rows.filter((row) => foldSearchText(row.orderNumber).includes(key) || foldSearchText(row.customerName).includes(key));
+  const searchRows = useMemo(() => rows.map((row) => ({
+    row,
+    reference: foldSearchText(row.orderNumber),
+    customer: foldSearchText(row.customerName),
+  })), [rows]);
+  const visible = useMemo(() => {
+    const key = foldSearchText(query);
+    if (!key) return rows;
+    return searchRows.filter(({ reference, customer }) => reference.includes(key) || customer.includes(key))
+      .map(({ row }) => row);
+  }, [query, rows, searchRows]);
   const changing = Boolean(syncingId || undoingId);
 
   return <main className="order-preparation-page min-h-screen">

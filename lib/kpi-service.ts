@@ -1,3 +1,4 @@
+import { and, gte, lt, sql } from 'drizzle-orm';
 import { getDb, getPackingDb } from '@/db';
 import { kpiWorkLogs, packingListOrders } from '@/db/schema';
 import { listIncidents } from '@/lib/incident-query';
@@ -22,14 +23,30 @@ export async function buildKpiSnapshot(
   to: string,
   workerEmail = '',
 ): Promise<KpiSnapshot> {
-  const [allIncidents, allPackingLists, allPackingOrders, allWorkLogs] =
+  // The snapshot includes the whole final day, even for older logs with a time suffix.
+  const endExclusive = to && to.slice(0, -1) + String.fromCharCode(to.charCodeAt(to.length - 1) + 1);
+  const [allIncidents, allPackingLists, allPackingOrders, workLogs] =
     await Promise.all([
       listIncidents('all'),
       listPackingLists(),
       getPackingDb()
         .select({ shippingDate: packingListOrders.shippingDate })
         .from(packingListOrders),
-      getDb().select().from(kpiWorkLogs),
+      getDb().select({
+        workDate: kpiWorkLogs.workDate,
+        workerEmail: kpiWorkLogs.workerEmail,
+        workerName: kpiWorkLogs.workerName,
+        activity: kpiWorkLogs.activity,
+        minutes: kpiWorkLogs.minutes,
+        orders: kpiWorkLogs.orders,
+        products: kpiWorkLogs.products,
+        packingLists: kpiWorkLogs.packingLists,
+      }).from(kpiWorkLogs)
+        .where(and(
+          from ? gte(kpiWorkLogs.workDate, from) : undefined,
+          endExclusive ? lt(kpiWorkLogs.workDate, endExclusive) : undefined,
+        ))
+        .orderBy(sql`${kpiWorkLogs}.rowid`),
     ]);
   return calculateKpiSnapshot({
     from,
@@ -37,6 +54,6 @@ export async function buildKpiSnapshot(
     incidents: allIncidents,
     packingLists: allPackingLists,
     packingOrders: allPackingOrders,
-    workLogs: filterKpiWorkLogsByWorker(allWorkLogs, workerEmail),
+    workLogs: filterKpiWorkLogsByWorker(workLogs, workerEmail),
   });
 }
