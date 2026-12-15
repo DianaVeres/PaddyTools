@@ -120,15 +120,15 @@ export async function insertPackingOrders(
     await db.insert(packingListOrders).values(rows.slice(start, start + 8));
 }
 
-export async function findPackingListMatches(value: unknown) {
+export async function findPackingListMatches(value: unknown, exact = false) {
   const normalized = normalizeReference(value);
+  if (!normalized) return [];
   const digits = normalized.replace(/^[A-Z]+/, '');
-  const variants = [
+  const variants = exact ? [normalized] : [
     ...new Set(
       [normalized, digits, digits ? `PA${digits}` : ''].filter(Boolean),
     ),
   ];
-  if (!variants.length) return [];
   const db = getPackingDb();
   const current = await db
     .select({

@@ -130,9 +130,12 @@ export function saveMondayReservation(body: unknown, editing: boolean) {
   );
 }
 
-export async function fetchShippingMatches(order: string) {
+export async function fetchShippingMatches(order: string, options?: { exact?: boolean; signal?: AbortSignal }) {
+  const params = new URLSearchParams({ order });
+  if (options?.exact) params.set('exact', '1');
   const data = await requestJson<{ matches?: DashboardShipment[] }>(
-    `/api/shipping?order=${encodeURIComponent(order)}`,
+    `/api/shipping?${params}`,
+    { cache: 'no-store', signal: options?.signal },
   );
   return data.matches || [];
 }

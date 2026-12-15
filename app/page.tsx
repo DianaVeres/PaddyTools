@@ -280,6 +280,9 @@ export default function Home() {
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingOpen, setShippingOpen] = useState(false);
   const [shippingReference, setShippingReference] = useState('');
+  const [shippingError, setShippingError] = useState('');
+  const shippingRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => shippingRequest.current?.abort(), []);
   const [reservationDraft, setReservationDraft] = useState<ReservationDraft>({
     reference: '',
     customerId: '',
@@ -1020,24 +1023,38 @@ export default function Home() {
     }
   }
   async function checkShipping() {
-    if (!shippingReference) {
-      setError('Introduce primero el número de pedido.');
-      return;
-    }
+    if (!shippingReference.trim() || shippingRequest.current) return;
+    const controller = new AbortController();
+    shippingRequest.current = controller;
     setShippingLoading(true);
+    setShippingError('');
     setShipments(null);
     try {
-      setShipments(await fetchShippingMatches(shippingReference));
-    } catch {
-      setShipments([]);
+      const matches = await fetchShippingMatches(shippingReference.trim(), { exact: true, signal: controller.signal });
+      if (!controller.signal.aborted) setShipments(matches);
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setShippingError(error instanceof Error ? error.message : 'No se pudo consultar el histórico de envíos.');
     } finally {
-      setShippingLoading(false);
+      if (shippingRequest.current === controller) {
+        shippingRequest.current = null;
+        setShippingLoading(false);
+      }
     }
   }
   function openShipping() {
     setShippingReference(shippingReferences(normalized)[0] || normalized);
     setShipments(null);
+    setShippingError('');
     setShippingOpen(true);
+  }
+  function changeShippingOpen(open: boolean) {
+    if (!open) {
+      shippingRequest.current?.abort();
+      shippingRequest.current = null;
+      setShippingLoading(false);
+    }
+    setShippingOpen(open);
   }
   async function openRegistry(kind: 'registro' | 'recogidas') {
     setModal(kind);
@@ -1464,10 +1481,12 @@ export default function Home() {
         loading={shippingLoading}
         reference={shippingReference}
         shipments={shipments}
-        onOpenChange={setShippingOpen}
+        error={shippingError}
+        onOpenChange={changeShippingOpen}
         onReferenceChange={(reference) => {
           setShippingReference(reference);
           setShipments(null);
+          setShippingError('');
         }}
         onSearch={() => void checkShipping()}
       />
