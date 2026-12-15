@@ -114,12 +114,8 @@ export async function loadPreparationOrder(
   return formatOrder(order);
 }
 
-export async function loadPreparationStatuses(
-  config: Record<string, string>,
-  { allowServerErrorFallback = false } = {},
-) {
+export async function loadPreparationStatuses(config: Record<string, string>) {
   const totalsResponse = await wooFetch('reports/orders/totals', config);
-  if (allowServerErrorFallback && totalsResponse.status >= 500) return [];
   if (!totalsResponse.ok)
     throw new Error(
       `No se pudieron consultar los estados de WooCommerce (${totalsResponse.status}).`,
@@ -128,8 +124,7 @@ export async function loadPreparationStatuses(
 }
 
 export async function loadAcceptedPaymentOrders(config: Record<string, string>, statuses?: WooStatus[]) {
-  const availableStatuses = statuses ?? await loadPreparationStatuses(config, { allowServerErrorFallback: true });
-  return loadOrdersWithPreparationStatus(acceptedPaymentStatusSlug(availableStatuses), config);
+  return loadOrdersWithPreparationStatus(acceptedPaymentStatusSlug(statuses ?? await loadPreparationStatuses(config)), config);
 }
 
 export async function loadStorePickupOrders(config: Record<string, string>, statuses: WooStatus[]) {
@@ -139,15 +134,8 @@ export async function loadStorePickupOrders(config: Record<string, string>, stat
 }
 
 async function loadOrdersWithPreparationStatus(status: string, config: Record<string, string>) {
-  let path = `orders?status=${encodeURIComponent(status)}&per_page=100&orderby=date&order=asc`;
-  let filterStatusLocally = false;
-  let firstResponse = await wooFetch(`${path}&page=1`, config);
-  if (firstResponse.status >= 500) {
-    const after = new Date(Date.now() - 366 * 24 * 60 * 60 * 1000).toISOString();
-    path = `orders?after=${encodeURIComponent(after)}&per_page=100&orderby=date&order=asc`;
-    filterStatusLocally = true;
-    firstResponse = await wooFetch(`${path}&page=1`, config);
-  }
+  const path = `orders?status=${encodeURIComponent(status)}&per_page=100&orderby=date&order=asc`;
+  const firstResponse = await wooFetch(`${path}&page=1`, config);
   if (!firstResponse.ok)
     throw new Error(
       `WooCommerce no pudo cargar los pedidos (${firstResponse.status}).`,
@@ -168,8 +156,6 @@ async function loadOrdersWithPreparationStatus(status: string, config: Record<st
       return wooResponseJson<WooPreparationOrder[]>(response);
     }),
   );
-  const orders = [...firstPage, ...remainingPages.flat()]
-    .map(formatOrder)
-    .filter((order) => !filterStatusLocally || order.status === status);
+  const orders = [...firstPage, ...remainingPages.flat()].map(formatOrder);
   return { status, total: orders.length, orders };
 }
