@@ -9,7 +9,8 @@ import {
 import { historicalHotlineReferences } from '../lib/hotline-backfill.ts';
 
 const root = resolve(import.meta.dirname, '..');
-const read = (path) => readFileSync(resolve(root, path), 'utf8');
+const read = (path) =>
+  readFileSync(resolve(root, path), 'utf8').replace(/\r\n/g, '\n');
 const page = read('app/hotline/page.tsx');
 const gateway = read('lib/hotline-gateway.ts');
 const config = read('wrangler.independent.jsonc');
@@ -52,19 +53,32 @@ for (const fragment of [
     throw new Error(`El módulo Hotline ha perdido: ${fragment}`);
 }
 if (page.includes("fetch('/api/order-notes'"))
-  throw new Error('Hotline no debe duplicar sus contactos en Notas de seguimiento.');
+  throw new Error(
+    'Hotline no debe duplicar sus contactos en Notas de seguimiento.',
+  );
 const historicalReferences = historicalHotlineReferences({
   asunto: 'Consulta PA 51206 y reserva 11575',
   consulta: 'También pregunta por IPA-46505 y RPA 49955.',
   respuesta: 'Respondido sobre pedido 50456.',
 });
-for (const reference of ['PA51206', 'R11575', 'IPA46505', 'RPA49955', 'PA50456'])
+for (const reference of [
+  'PA51206',
+  'R11575',
+  'IPA46505',
+  'RPA49955',
+  'PA50456',
+])
   if (!historicalReferences.includes(reference))
     throw new Error(`Hotline no recupera la referencia antigua ${reference}.`);
 const dashboard = read('app/page.tsx');
-for (const fragment of ["initialParams.get('order')", 'await search(undefined, initialOrder)'])
+for (const fragment of [
+  "initialParams.get('order')",
+  'await search(undefined, initialOrder)',
+])
   if (!dashboard.includes(fragment))
-    throw new Error(`La ficha de Hotline no abre el pedido automáticamente: ${fragment}`);
+    throw new Error(
+      `La ficha de Hotline no abre el pedido automáticamente: ${fragment}`,
+    );
 
 const saved = page.indexOf(
   "if (!response.ok) throw new Error(data.error || 'No se pudo guardar el contacto.')",
@@ -86,15 +100,21 @@ for (const fragment of [
 }
 
 if (!config.includes('"service": "paddy-hotline"'))
-  throw new Error('Cloudflare no tiene configurado el servicio privado Hotline.');
+  throw new Error(
+    'Cloudflare no tiene configurado el servicio privado Hotline.',
+  );
 
-const instruction = withSpanishHotlineInstruction('Incluye el número de pedido.');
+const instruction = withSpanishHotlineInstruction(
+  'Incluye el número de pedido.',
+);
 if (!instruction.includes('RESPUESTA EN CASTELLANO:'))
   throw new Error('Hotline no obliga a generar la respuesta en castellano.');
 if (!instruction.includes('RESPONSE IN ENGLISH:'))
   throw new Error('Hotline no obliga a generar la respuesta en inglés.');
 if (!instruction.includes('máximo 120 palabras'))
-  throw new Error('Hotline ha perdido el límite que agiliza la respuesta bilingüe.');
+  throw new Error(
+    'Hotline ha perdido el límite que agiliza la respuesta bilingüe.',
+  );
 
 const localized = splitSpanishHotlineReply(`TRADUCCIÓN AL CASTELLANO:
 Hola, necesito cambiar la talla.
@@ -108,11 +128,17 @@ if (localized.translation !== 'Hola, necesito cambiar la talla.')
   throw new Error('Hotline no separa la traducción del mensaje original.');
 if (localized.reply !== 'Hola. Te indicamos cómo realizar el cambio.')
   throw new Error('Hotline no separa la respuesta en castellano.');
-if (localized.englishReply !== 'Hello. We will explain how to make the exchange.')
+if (
+  localized.englishReply !== 'Hello. We will explain how to make the exchange.'
+)
   throw new Error('Hotline no separa la respuesta en inglés.');
 if (!storedHotlineIncoming('Hello', localized.translation).includes('Hello'))
   throw new Error('Hotline no conserva el mensaje original al guardar.');
-if (!storedHotlineReply(localized.reply, localized.englishReply).includes('RESPONSE IN ENGLISH:'))
+if (
+  !storedHotlineReply(localized.reply, localized.englishReply).includes(
+    'RESPONSE IN ENGLISH:',
+  )
+)
   throw new Error('Hotline no conserva las dos respuestas al guardar.');
 
 console.log('Módulo Hotline y conexión privada verificados.');
