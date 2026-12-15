@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { getDb } from '@/db';
 import { orderNotes, orderPreparationCompletions } from '@/db/schema';
@@ -23,11 +23,32 @@ const error = (message: string, status: number) => NextResponse.json({ error: me
 const needsPreparedStatus = (row: Parameters<typeof canPrepareReservation>[0] & { podDelivered: string }) =>
   searchKey(row.podDelivered) !== 'OK' && searchKey(row.status) !== STORE_PICKUP_PREPARED_STATUS && canPrepareReservation(row);
 
+async function loadWooPickups() {
+  const config = env as unknown as Record<string, string>;
+  const orders = await loadStorePickupOrders(config, await loadPreparationStatuses(config));
+  if (!orders.length) return [];
+
+  const orderIds = JSON.stringify(orders.map((order) => order.id));
+  const completions = await getDb().select({
+    id: orderPreparationCompletions.orderId, completedAt: orderPreparationCompletions.completedAt,
+  }).from(orderPreparationCompletions)
+    .where(sql`${orderPreparationCompletions.orderId} IN (SELECT value FROM json_each(${orderIds}))`);
+  const versions = new Map(completions.map((row) => [row.id, row.completedAt]));
+  return orders.map((order) => ({
+    id: String(order.id), kind: 'pedido', orderId: order.id, orderNumber: order.number, customerName: order.customer,
+    completedAt: versions.get(order.id) ?? externalPickupVersion(order.dateCreated),
+    details: order.items.map((item) => `${item.name} · ${item.quantity} uds.`),
+  }));
+}
+
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
   if (!user || !Object.values(storePickupPermissions).some((permission) => user.permissions.includes(permission)))
     return error('Sin permiso para gestionar recogidas de tienda.', user ? 403 : 401);
   try {
+    const wooPickups = user.permissions.includes('pedidos')
+      ? loadWooPickups().catch(() => null)
+      : Promise.resolve([]);
     const warnings: string[] = [];
     const deliveredIds = new Set<string>();
     const pendingPodIds = new Set<string>();
@@ -78,24 +99,9 @@ export async function GET(request: Request) {
       group.canUndoPreparation ||= row.kind === 'reserva' && (preparedHere || group.undoPending);
       groups.set(key, group);
     }
-    const rows: unknown[] = [...groups.values()];
-    if (user.permissions.includes('pedidos')) {
-      try {
-        const config = env as unknown as Record<string, string>;
-        const orders = await loadStorePickupOrders(config, await loadPreparationStatuses(config));
-        const completions = await getDb().select({
-          id: orderPreparationCompletions.orderId, completedAt: orderPreparationCompletions.completedAt,
-        }).from(orderPreparationCompletions);
-        const versions = new Map(completions.map((row) => [row.id, row.completedAt]));
-        rows.push(...orders.map((order) => ({
-          id: String(order.id), kind: 'pedido', orderId: order.id, orderNumber: order.number, customerName: order.customer,
-          completedAt: versions.get(order.id) ?? externalPickupVersion(order.dateCreated),
-          details: order.items.map((item) => `${item.name} · ${item.quantity} uds.`),
-        })));
-      } catch {
-        warnings.push('No se pudieron cargar los pedidos de WooCommerce. Las demás recogidas siguen disponibles.');
-      }
-    }
+    const wooRows = await wooPickups;
+    if (!wooRows) warnings.push('No se pudieron cargar los pedidos de WooCommerce. Las demás recogidas siguen disponibles.');
+    const rows = [...groups.values(), ...(wooRows ?? [])];
     return NextResponse.json({ rows, warning: warnings.join(' ') });
   } catch {
     return error('No se pudo cargar el registro de recogidas.', 502);
