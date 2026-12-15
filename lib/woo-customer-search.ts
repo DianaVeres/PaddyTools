@@ -18,6 +18,10 @@ export type SearchableWooOrder = {
 
 type WooCustomer = { id: number };
 
+const orderListParams = 'status=any&per_page=100&orderby=date&order=desc'
+  + '&_fields=id,number,status,currency_symbol,total,date_created,billing.first_name,billing.last_name,billing.email,billing.phone';
+const recentPageLimit = 10;
+
 const clean = (value: unknown) =>
   String(value ?? '')
     .replace(/<[^>]*>/g, '')
@@ -65,7 +69,7 @@ export async function searchWooOrdersByCustomer(
     Promise.all(
       variants.map((value) =>
         readList<SearchableWooOrder>(
-          `orders?search=${encodeURIComponent(value)}&status=any&per_page=100&orderby=date&order=desc`,
+          `orders?search=${encodeURIComponent(value)}&${orderListParams}`,
           config,
         ),
       ),
@@ -73,7 +77,7 @@ export async function searchWooOrdersByCustomer(
     Promise.all(
       variants.map((value) =>
         readList<WooCustomer>(
-          `customers?search=${encodeURIComponent(value)}&per_page=100`,
+          `customers?search=${encodeURIComponent(value)}&per_page=100&_fields=id`,
           config,
         ),
       ),
@@ -87,7 +91,7 @@ export async function searchWooOrdersByCustomer(
   const customerOrders = await Promise.all(
     customers.map((customer) =>
       readList<SearchableWooOrder>(
-        `orders?customer=${customer.id}&status=any&per_page=100&orderby=date&order=desc`,
+        `orders?customer=${customer.id}&${orderListParams}`,
         config,
       ),
     ),
@@ -101,17 +105,24 @@ export async function searchWooOrdersByCustomer(
     ).values(),
   ];
   // HPOS puede no indexar nombre o teléfono. Si no hay resultados, revisamos
-  // los 1.000 pedidos recientes y comparamos directamente su facturación.
+  // hasta 1.000 pedidos recientes y comparamos directamente su facturación.
   if (!orders.length) {
+    const first = await wooFetch(`orders?${orderListParams}&page=1`, config);
+    const firstOrders = first.ok ? (await first.json()) as SearchableWooOrder[] : [];
+    const totalPages = first.headers.get('x-wp-totalpages');
+    const reported = Number(totalPages);
+    const pageCount = first.ok && totalPages && Number.isSafeInteger(reported) && reported >= 0
+      ? Math.max(1, Math.min(reported, recentPageLimit))
+      : recentPageLimit;
     const pages = await Promise.all(
-      Array.from({ length: 10 }, (_, index) => index + 1).map((page) =>
+      Array.from({ length: pageCount - 1 }, (_, index) => index + 2).map((page) =>
         readList<SearchableWooOrder>(
-          `orders?status=any&per_page=100&page=${page}&orderby=date&order=desc`,
+          `orders?${orderListParams}&page=${page}`,
           config,
         ),
       ),
     );
-    orders = pages.flat();
+    orders = firstOrders.concat(pages.flat());
   }
   const textQuery = folded(query);
   const textWords = words.map(folded);
