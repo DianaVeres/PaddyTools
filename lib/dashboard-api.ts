@@ -240,6 +240,7 @@ export async function searchExactConnected(input: {
   incidentId?: string;
   wooOrder: boolean;
   wooReference?: string;
+  wooSummaryOnly?: boolean;
 }, callbacks: {
   onOrder?: (order: DashboardOrder) => void;
   onIncident?: (incident: IncidentRecord) => void;
@@ -247,7 +248,7 @@ export async function searchExactConnected(input: {
   onTicket?: (ticket: StoreTicketRecord) => void;
 } = {}) {
   const wooPromise = input.wooOrder
-    ? fetch(`/api/search?number=${encodeURIComponent(input.wooReference || input.reference)}`, {
+    ? fetch(`/api/search?number=${encodeURIComponent(input.wooReference || input.reference)}${input.wooSummaryOnly ? '&summary=1' : ''}`, {
             cache: 'no-store',
           })
         .then((response) => safeJson<DashboardOrder>(response, 'WooCommerce'))
