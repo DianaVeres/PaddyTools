@@ -139,8 +139,15 @@ export async function loadStorePickupOrders(config: Record<string, string>, stat
 }
 
 async function loadOrdersWithPreparationStatus(status: string, config: Record<string, string>) {
-  const path = `orders?status=${encodeURIComponent(status)}&per_page=100&orderby=date&order=asc`;
-  const firstResponse = await wooFetch(`${path}&page=1`, config);
+  let path = `orders?status=${encodeURIComponent(status)}&per_page=100&orderby=date&order=asc`;
+  let filterStatusLocally = false;
+  let firstResponse = await wooFetch(`${path}&page=1`, config);
+  if (firstResponse.status >= 500) {
+    const after = new Date(Date.now() - 366 * 24 * 60 * 60 * 1000).toISOString();
+    path = `orders?status=any&after=${encodeURIComponent(after)}&per_page=100&orderby=date&order=asc`;
+    filterStatusLocally = true;
+    firstResponse = await wooFetch(`${path}&page=1`, config);
+  }
   if (!firstResponse.ok)
     throw new Error(
       `WooCommerce no pudo cargar los pedidos (${firstResponse.status}).`,
@@ -161,6 +168,8 @@ async function loadOrdersWithPreparationStatus(status: string, config: Record<st
       return wooResponseJson<WooPreparationOrder[]>(response);
     }),
   );
-  const orders = [...firstPage, ...remainingPages.flat()].map(formatOrder);
+  const orders = [...firstPage, ...remainingPages.flat()]
+    .map(formatOrder)
+    .filter((order) => !filterStatusLocally || order.status === status);
   return { status, total: orders.length, orders };
 }
