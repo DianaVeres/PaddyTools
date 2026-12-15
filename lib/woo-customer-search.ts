@@ -96,7 +96,7 @@ export async function searchWooOrdersByCustomer(
       ),
     ),
   );
-  let orders = [
+  const orders = [
     ...new Map(
       orderGroups
         .flat()
@@ -104,9 +104,28 @@ export async function searchWooOrdersByCustomer(
         .map((order) => [order.id, order]),
     ).values(),
   ];
-  // HPOS puede no indexar nombre o teléfono. Si no hay resultados, revisamos
+  const textQuery = folded(query);
+  const textWords = words.map(folded);
+  const matchesQuery = (order: SearchableWooOrder) => {
+    const phone = searchDigits(order.billing.phone);
+    if (phoneQuery.length >= 5)
+      return (
+        Boolean(phone) &&
+        (phone.includes(phoneQuery) || phoneQuery.includes(phone))
+      );
+    const customer = folded(
+      `${order.billing.first_name ?? ''} ${order.billing.last_name ?? ''} ${order.billing.email ?? ''}`,
+    );
+    return (
+      customer.includes(textQuery) ||
+      textWords.every((word) => customer.includes(word))
+    );
+  };
+  let matches = orders.filter(matchesQuery);
+  // HPOS puede no indexar nombre o teléfono. En una búsqueda por teléfono,
+  // los resultados de WooCommerce pueden no corresponder al número. Revisamos
   // hasta 1.000 pedidos recientes y comparamos directamente su facturación.
-  if (!orders.length) {
+  if (!orders.length || (phoneQuery.length >= 5 && !matches.length)) {
     const first = await wooFetch(`orders?${orderListParams}&page=1`, config);
     const firstOrders = first.ok ? (await first.json()) as SearchableWooOrder[] : [];
     const totalPages = first.headers.get('x-wp-totalpages');
@@ -122,25 +141,7 @@ export async function searchWooOrdersByCustomer(
         ),
       ),
     );
-    orders = firstOrders.concat(pages.flat());
+    matches = firstOrders.concat(pages.flat()).filter(matchesQuery);
   }
-  const textQuery = folded(query);
-  const textWords = words.map(folded);
-  return orders
-    .filter((order) => {
-      const phone = searchDigits(order.billing.phone);
-      if (phoneQuery.length >= 5)
-        return (
-          Boolean(phone) &&
-          (phone.includes(phoneQuery) || phoneQuery.includes(phone))
-        );
-      const customer = folded(
-        `${order.billing.first_name ?? ''} ${order.billing.last_name ?? ''} ${order.billing.email ?? ''}`,
-      );
-      return (
-        customer.includes(textQuery) ||
-        textWords.every((word) => customer.includes(word))
-      );
-    })
-    .map((order) => wooCustomerSearchMatch(order, statusLabels));
+  return matches.map((order) => wooCustomerSearchMatch(order, statusLabels));
 }

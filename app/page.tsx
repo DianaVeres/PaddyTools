@@ -478,26 +478,35 @@ export default function Home() {
       const isExactReference = isExactRecordReference(
         selectedLinkedOrderNumber,
       );
-      if (!isWooOrder && !isExactReference && !selectedOrderNumber) {
-        const { wooMatches, mondayMatches, incidentMatches } =
-          await searchConnectedRecords(searchTerm, {
+      const numericPhone = !query.trim().startsWith('#') && /^(?:00)?\d{9,15}$/.test(searchTerm);
+      if (!isWooOrder && (!isExactReference || numericPhone) && !selectedOrderNumber) {
+        const [matches, exact] = await Promise.all([
+          searchConnectedRecords(searchTerm, {
             onWooMatches: (matches) => {
               setOrderSearchMatches(matches);
-              if (matches.length) setLoading(false);
+              if (!numericPhone && matches.length) setLoading(false);
             },
             onMondayMatches: (records) => {
               setMondayRecords(records);
-              if (records.length) setLoading(false);
+              if (!numericPhone && records.length) setLoading(false);
             },
             onIncidentMatches: (matches) => {
               setIncidentSearchMatches(matches);
-              if (matches.length) setLoading(false);
+              if (!numericPhone && matches.length) setLoading(false);
             },
-          });
+          }),
+          numericPhone
+            ? searchExactConnected({ reference: searchTerm, ticketReference: searchTerm, wooOrder: false }).catch(() => null)
+            : null,
+        ]);
+        const { wooMatches, mondayMatches, incidentMatches } = matches;
         setOrderSearchMatches(wooMatches);
-        setMondayRecords(mondayMatches);
+        setMondayRecords(mondayMatches.length ? mondayMatches : exact?.mondayRecords || []);
         setIncidentSearchMatches(incidentMatches);
+        if (exact?.ticket) setTicket(exact.ticket);
+        if (exact?.incident) setIncident(exact.incident);
         if (
+          !exact?.found &&
           !hasConnectedSearchResults(wooMatches, mondayMatches, incidentMatches)
         )
           setError(emptyConnectedSearchMessage(searchTerm));
