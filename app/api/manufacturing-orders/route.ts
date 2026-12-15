@@ -80,7 +80,28 @@ export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user) return NextResponse.json({ error: 'No autorizado.' }, { status: 401 });
   if (!user.permissions.includes('fabricacion')) return NextResponse.json({ error: 'No tienes permiso para acceder a Orden de fabricación.' }, { status: 403 });
-  const rows = await getDb().select().from(manufacturingOrders).orderBy(desc(manufacturingOrders.createdAt)).limit(250);
+  const db = getDb();
+  const id = request.nextUrl.searchParams.get('id')?.trim();
+  if (id) {
+    const [order] = await db.select({
+      payload: manufacturingOrders.payload,
+      imageData: manufacturingOrders.imageData,
+    }).from(manufacturingOrders).where(eq(manufacturingOrders.id, id)).limit(1);
+    if (!order) return NextResponse.json({ error: 'Orden de fabricación no encontrada.' }, { status: 404 });
+    return NextResponse.json({ order: { data: JSON.parse(order.payload), imageData: order.imageData } });
+  }
+  if (request.nextUrl.searchParams.get('summary') === '1') {
+    const orders = await db.select({
+      id: manufacturingOrders.id,
+      orderNumber: manufacturingOrders.orderNumber,
+      article: manufacturingOrders.article,
+      garment: manufacturingOrders.garment,
+      customer: manufacturingOrders.customer,
+      createdAt: manufacturingOrders.createdAt,
+    }).from(manufacturingOrders).orderBy(desc(manufacturingOrders.createdAt)).limit(250);
+    return NextResponse.json({ orders });
+  }
+  const rows = await db.select().from(manufacturingOrders).orderBy(desc(manufacturingOrders.createdAt)).limit(250);
   return NextResponse.json({ orders: rows.map((row) => ({ ...row, data: JSON.parse(row.payload) })) });
 }
 
