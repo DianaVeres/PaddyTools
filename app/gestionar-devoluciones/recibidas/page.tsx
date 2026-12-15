@@ -11,12 +11,12 @@ type ReceivedReturn = {
   quantity: number; size: string; receivedAt: string; customer: string; orderDate: string;
   attended: boolean | null;
 };
-const emptyFilters = { from: '', to: '', status: '', query: '' };
+const defaultFilters = { from: '', to: '', status: 'ko', query: '' };
 const receivedDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeZone: 'Europe/Madrid' });
 
 export default function ReceivedReturnsPage() {
-  const [draft, setDraft] = useState(emptyFilters);
-  const [filters, setFilters] = useState(emptyFilters);
+  const [draft, setDraft] = useState(defaultFilters);
+  const [filters, setFilters] = useState(defaultFilters);
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [rows, setRows] = useState<ReceivedReturn[]>([]);
@@ -112,7 +112,7 @@ export default function ReceivedReturnsPage() {
         </label>
         <Button type="submit" disabled={loading || pendingOrder !== null}>Buscar</Button>
         <Button type="button" variant="outline" disabled={loading || pendingOrder !== null}
-          onClick={() => { setDraft(emptyFilters); setFilters({ ...emptyFilters }); changePage(0); }}>Limpiar</Button>
+          onClick={() => { setDraft(defaultFilters); setFilters({ ...defaultFilters }); changePage(0); }}>Limpiar</Button>
       </form>
     </ReturnsNavigation>
     <section className="grid min-w-0 gap-3 rounded-xl border bg-white p-3">
