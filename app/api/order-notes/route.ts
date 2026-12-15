@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { orderNotes } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
@@ -36,21 +36,18 @@ export async function DELETE(request: NextRequest) {
     if (!id || !orderNumber)
       return NextResponse.json({ error: 'Falta identificar la nota.' }, { status: 400 });
 
-    const deletableNote = await getDb().select({ id: orderNotes.id, pickupSignature: orderNotes.pickupSignature }).from(orderNotes).where(and(
-      eq(orderNotes.id, id),
-      eq(orderNotes.orderNumber, orderNumber),
-    )).limit(1);
-    if (!deletableNote.length)
-      return NextResponse.json({ error: 'No se ha encontrado la nota de PaddyTools.' }, { status: 404 });
+    const db = getDb();
+    const noteMatches = and(eq(orderNotes.id, id), eq(orderNotes.orderNumber, orderNumber));
+    const [deleted] = await db.delete(orderNotes).where(and(
+      noteMatches,
+      or(isNull(orderNotes.pickupSignature), eq(orderNotes.pickupSignature, '')),
+    )).returning({ id: orderNotes.id });
+    if (deleted) return NextResponse.json({ deleted: true, id: deleted.id });
 
-    if (deletableNote[0].pickupSignature)
+    const [protectedNote] = await db.select({ id: orderNotes.id }).from(orderNotes).where(noteMatches).limit(1);
+    if (protectedNote)
       return NextResponse.json({ error: 'La firma forma parte del justificante de recogida.' }, { status: 409 });
-
-    await getDb().delete(orderNotes).where(and(
-      eq(orderNotes.id, id),
-      eq(orderNotes.orderNumber, orderNumber),
-    ));
-    return NextResponse.json({ deleted: true, id });
+    return NextResponse.json({ error: 'No se ha encontrado la nota de PaddyTools.' }, { status: 404 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? `No se pudo eliminar la nota: ${error.message}` : 'No se pudo eliminar la nota.' }, { status: 500 });
   }

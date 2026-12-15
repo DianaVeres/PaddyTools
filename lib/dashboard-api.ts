@@ -40,9 +40,10 @@ const jsonMutation = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-export async function fetchOrderNotes(orderNumber: string) {
+export async function fetchOrderNotes(orderNumber: string, signal?: AbortSignal) {
   const data = await requestJson<{ notes?: OrderNoteRecord[] }>(
     `/api/order-notes?number=${encodeURIComponent(orderNumber)}`,
+    { cache: 'no-store', signal },
   );
   return data.notes || [];
 }

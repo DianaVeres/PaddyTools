@@ -54,7 +54,7 @@ export function OrderNotesCard({
           placeholder="Ejemplo: Ha llamado para consultar cuándo estará preparado…"
           rows={3}
         />
-        <Button onClick={onSave} disabled={!draft.trim()}>
+        <Button onClick={onSave} disabled={loading || !draft.trim()}>
           Guardar nota
         </Button>
       </div>

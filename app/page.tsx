@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, FileText, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -329,6 +329,7 @@ export default function Home() {
     'card' | 'label'
   >('card');
   const [orderNotes, setOrderNotes] = useState<OrderNote[]>([]);
+  const noteRequest = useRef<AbortController | null>(null);
   const [mondayUpdates, setMondayUpdates] = useState<MondayUpdate[]>([]);
   const [mondayUpdatesLoading, setMondayUpdatesLoading] = useState(false);
   const [notesLoading, setNotesLoading] = useState(false);
@@ -337,6 +338,11 @@ export default function Home() {
   const [noteDraft, setNoteDraft] = useState('');
   const [emailDraft, setEmailDraft] = useState<EmailDraft | null>(null);
   const normalized = useMemo(() => normalizeReferenceInput(query), [query]);
+  const noteReference = normalizeOrderNoteReference(
+    order?.number ||
+    mondayRecords.find((record) => record.kind === 'reserva')?.reference ||
+    incident?.orderNumber,
+  );
   const mondayUpdateIds = useMemo(
     () => mondayUpdateItemIds(mondayRecords),
     [mondayRecords],
@@ -546,23 +552,6 @@ export default function Home() {
       setLoading(false);
     }
   }
-  async function loadOrderNotes(orderNumber: string) {
-    setNotesLoading(true);
-    try {
-      setOrderNotes(
-        await fetchOrderNotes(normalizeOrderNoteReference(orderNumber)),
-      );
-    } catch (error) {
-      setOrderNotes([]);
-      setSaved(
-        error instanceof Error
-          ? error.message
-          : 'No se pudieron cargar las notas.',
-      );
-    } finally {
-      setNotesLoading(false);
-    }
-  }
   async function updateReturnAttended(attended: boolean) {
     if (!order || returnUpdating) return;
     setReturnUpdating(true);
@@ -621,49 +610,50 @@ export default function Home() {
     }
   }
   async function saveOrderNote() {
-    const noteReference =
-      order?.number ||
-      mondayRecords.find((record) => record.kind === 'reserva')?.reference || incident?.orderNumber;
     const content = normalizeOrderNoteContent(noteDraft);
     if (!noteReference || !content) {
       setSaved('Escribe una nota antes de guardarla.');
       return;
     }
+    if (notesLoading) return;
+    const scope = noteRequest.current;
     try {
       const note = await postOrderNote({
-        orderNumber: normalizeOrderNoteReference(noteReference),
+        orderNumber: noteReference,
         kind: noteKind,
         content,
       });
+      if (scope?.signal.aborted) return;
       setOrderNotes((notes) => [note, ...notes]);
       setNoteDraft('');
       setSaved(
         order ? 'Nota guardada en el pedido.' : 'Nota guardada en la reserva.',
       );
     } catch (error) {
+      if (scope?.signal.aborted) return;
       setSaved(
         error instanceof Error ? error.message : 'No se pudo guardar la nota.',
       );
     }
   }
   async function deleteOrderNote(note: OrderNote) {
-    const noteReference =
-      order?.number ||
-      mondayRecords.find((record) => record.kind === 'reserva')?.reference || incident?.orderNumber;
-    if (!noteReference || noteDeletingId) return;
+    if (normalizeOrderNoteReference(note.orderNumber) !== noteReference || !noteReference || noteDeletingId) return;
     if (!window.confirm('¿Eliminar esta nota de PaddyTools?')) return;
     setNoteDeletingId(note.id);
     setSaved('');
+    const scope = noteRequest.current;
     try {
       await removeOrderNote({
         id: note.id,
-        orderNumber: normalizeOrderNoteReference(noteReference),
+        orderNumber: noteReference,
       });
+      if (scope?.signal.aborted) return;
       setOrderNotes((notes) =>
         notes.filter((current) => current.id !== note.id),
       );
       setSaved('Nota eliminada.');
     } catch (error) {
+      if (scope?.signal.aborted) return;
       setSaved(
         error instanceof Error ? error.message : 'No se pudo eliminar la nota.',
       );
@@ -672,12 +662,28 @@ export default function Home() {
     }
   }
   useEffect(() => {
-    const noteReference =
-      order?.number ||
-      mondayRecords.find((record) => record.kind === 'reserva')?.reference || incident?.orderNumber;
-    if (noteReference) void loadOrderNotes(noteReference);
-    else setOrderNotes([]);
-  }, [order?.number, mondayRecords, incident?.orderNumber]);
+    setOrderNotes([]);
+    if (!noteReference) {
+      setNotesLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    noteRequest.current = controller;
+    setNotesLoading(true);
+    void fetchOrderNotes(noteReference, controller.signal)
+      .then((notes) => {
+        if (!controller.signal.aborted) setOrderNotes(notes);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setSaved(error instanceof Error ? error.message : 'No se pudieron cargar las notas.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setNotesLoading(false);
+      });
+    return () => controller.abort();
+  }, [noteReference]);
   useEffect(() => {
     if (!mondayUpdateIds) {
       setMondayUpdates([]);
