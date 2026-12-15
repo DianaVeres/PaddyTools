@@ -11,8 +11,8 @@ for (const fragment of [
   'readAllIncidentRows',
   'incidentReferenceCandidates',
   'pickup_school',
-  'row.id === id',
-  'incidents: matches.map',
+  'eq(incidentRecords.id, id)',
+  'incident: incidents[0]',
 ]) {
   if (!service.includes(fragment))
     throw new Error(`La consulta de incidencias ha perdido: ${fragment}`);
