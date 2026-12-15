@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gte, lte } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { kpiWorkLogs } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
@@ -19,12 +19,12 @@ export async function GET(request: NextRequest) {
   const rows = await getDb()
     .select()
     .from(kpiWorkLogs)
+    .where(and(
+      from ? gte(kpiWorkLogs.workDate, from) : undefined,
+      to ? lte(kpiWorkLogs.workDate, to) : undefined,
+    ))
     .orderBy(desc(kpiWorkLogs.workDate), desc(kpiWorkLogs.createdAt));
-  return NextResponse.json({
-    logs: rows.filter(
-      (row) => (!from || row.workDate >= from) && (!to || row.workDate <= to),
-    ),
-  });
+  return NextResponse.json({ logs: rows });
 }
 
 export async function POST(request: NextRequest) {
