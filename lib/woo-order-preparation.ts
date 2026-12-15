@@ -114,8 +114,12 @@ export async function loadPreparationOrder(
   return formatOrder(order);
 }
 
-export async function loadPreparationStatuses(config: Record<string, string>) {
+export async function loadPreparationStatuses(
+  config: Record<string, string>,
+  { allowServerErrorFallback = false } = {},
+) {
   const totalsResponse = await wooFetch('reports/orders/totals', config);
+  if (allowServerErrorFallback && totalsResponse.status >= 500) return [];
   if (!totalsResponse.ok)
     throw new Error(
       `No se pudieron consultar los estados de WooCommerce (${totalsResponse.status}).`,
@@ -124,7 +128,8 @@ export async function loadPreparationStatuses(config: Record<string, string>) {
 }
 
 export async function loadAcceptedPaymentOrders(config: Record<string, string>, statuses?: WooStatus[]) {
-  return loadOrdersWithPreparationStatus(acceptedPaymentStatusSlug(statuses ?? await loadPreparationStatuses(config)), config);
+  const availableStatuses = statuses ?? await loadPreparationStatuses(config, { allowServerErrorFallback: true });
+  return loadOrdersWithPreparationStatus(acceptedPaymentStatusSlug(availableStatuses), config);
 }
 
 export async function loadStorePickupOrders(config: Record<string, string>, statuses: WooStatus[]) {
