@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser, getStoreOperator, listStoreOperators, setStoreOperator } from '@/lib/auth';
+import { getSessionUser, listStoreOperators, setStoreOperator } from '@/lib/auth';
 import { STORE_SESSION_EMAIL } from '@/lib/session-operator';
 
 export async function GET(request: Request) {
@@ -17,7 +17,7 @@ export async function PUT(request: Request) {
   if (typeof body?.email !== 'string')
     return NextResponse.json({ error: 'Selecciona un usuario.' }, { status: 400 });
   const email = body.email.trim().toLowerCase();
-  const operator = email ? await getStoreOperator(email) : null;
+  const operator = email ? (await listStoreOperators()).find((item) => item.email === email) : null;
   if (email && !operator)
     return NextResponse.json({ error: 'Selecciona una persona dada de alta en Tienda.' }, { status: 400 });
   if (!await setStoreOperator(request, operator?.email ?? null))

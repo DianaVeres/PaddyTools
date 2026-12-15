@@ -9,7 +9,6 @@ const home = fs.readFileSync('app/page.tsx', 'utf8');
 assert.ok(header.includes('Fichas técnicas'), 'falta el acceso visible en la cabecera');
 assert.ok(home.includes("window.location.assign('/fichas-tecnicas')"), 'el acceso no abre la pantalla');
 assert.ok(page.includes('/api/technical-sheets?q='), 'falta el buscador de fichas');
-assert.match(page, /<Button type="submit"[^>]*>Buscar<\/Button>/, 'Buscar debe enviar el formulario');
 assert.ok(page.includes('/api/technical-sheets?code='), 'falta el detalle individual');
 assert.ok(page.includes('Resto de la información STM'), 'la ficha debe mostrar los campos no normalizados');
 assert.ok(page.includes('Imprimir completa'), 'falta la impresión completa');

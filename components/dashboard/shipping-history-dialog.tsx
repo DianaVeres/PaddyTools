@@ -13,14 +13,11 @@ import {
 } from '@/components/ui/dialog';
 import type { DashboardShipment as Shipment } from '@/lib/dashboard-types';
 
-const shippingDateFormatter = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long' });
-
 type ShippingHistoryDialogProps = {
   open: boolean;
   loading: boolean;
   reference: string;
   shipments: Shipment[] | null;
-  error: string;
   onOpenChange: (open: boolean) => void;
   onReferenceChange: (reference: string) => void;
   onSearch: () => void;
@@ -31,13 +28,15 @@ export function ShippingHistoryDialog({
   loading,
   reference,
   shipments,
-  error,
   onOpenChange,
   onReferenceChange,
   onSearch,
 }: ShippingHistoryDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => !loading && onOpenChange(nextOpen)}
+    >
       <DialogContent className="shipping-dialog">
         <DialogHeader>
           <div className="modal-icon blue">
@@ -70,14 +69,9 @@ export function ShippingHistoryDialog({
           </Button>
         </div>
         {loading ? (
-          <div className="shipping-loading" role="status">
+          <div className="shipping-loading">
             <RefreshCw className="spin" />
             Buscando en Paddy Packing List…
-          </div>
-        ) : error ? (
-          <div className="shipping-empty" role="alert">
-            <b>No se pudo consultar el histórico de envíos</b>
-            <span>{error}</span>
           </div>
         ) : shipments === null ? (
           <div className="shipping-empty shipping-prompt">
@@ -99,7 +93,9 @@ export function ShippingHistoryDialog({
                   <small>Fecha de envío</small>
                   <strong>
                     {item.date
-                      ? shippingDateFormatter.format(new Date(`${item.date}T12:00:00`))
+                      ? new Intl.DateTimeFormat('es-ES', {
+                          dateStyle: 'long',
+                        }).format(new Date(`${item.date}T12:00:00`))
                       : 'No indicada'}
                   </strong>
                   <dl>

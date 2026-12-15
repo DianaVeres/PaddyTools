@@ -2,15 +2,25 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const readSource = (path) =>
-  readFileSync(resolve(root, path), 'utf8').replace(/\r\n/g, '\n');
-const timer = readSource('lib/kpi-auto-timer.ts');
-const packing = readSource('app/packing-list/page.tsx');
-const dashboard = readSource('app/page.tsx');
-const incidents = readSource('public/incidencias-compat.js');
-const bridge = readSource('components/kpis/kpi-timer.tsx');
-const orderPreparation = readSource('app/preparar-pedidos/page.tsx');
-const workLog = readSource('lib/kpi-work-log.ts');
+const timer = readFileSync(resolve(root, 'lib/kpi-auto-timer.ts'), 'utf8');
+const packing = readFileSync(
+  resolve(root, 'app/packing-list/page.tsx'),
+  'utf8',
+);
+const dashboard = readFileSync(resolve(root, 'app/page.tsx'), 'utf8');
+const incidents = readFileSync(
+  resolve(root, 'public/incidencias-compat.js'),
+  'utf8',
+);
+const bridge = readFileSync(
+  resolve(root, 'components/kpis/kpi-timer.tsx'),
+  'utf8',
+);
+const orderPreparation = readFileSync(
+  resolve(root, 'app/preparar-pedidos/page.tsx'),
+  'utf8',
+);
+const workLog = readFileSync(resolve(root, 'lib/kpi-work-log.ts'), 'utf8');
 for (const fragment of [
   'beginAutomaticWork',
   'completeAutomaticWork',

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
+import { asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import { getPackingDb } from '@/db';
 import {
   packingActivityLogs,
@@ -28,38 +28,6 @@ const normalizeReference = (value: unknown) =>
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
-
-type HistoricalMatch = {
-  position: number;
-  match: { order: string; date: string; school: string; box: string; file: string };
-};
-let historicalByReference: Map<string, HistoricalMatch[]> | undefined;
-
-function getHistoricalByReference() {
-  if (historicalByReference) return historicalByReference;
-  const index = new Map<string, HistoricalMatch[]>();
-  let position = 0;
-  for (const list of historicalPackingLists) {
-    for (const order of list.orders) {
-      const key = normalizeReference(order.orderNumber);
-      const entries = index.get(key) ?? [];
-      entries.push({
-        position: position++,
-        match: {
-          order: order.orderNumber,
-          date: order.shippingDate || list.shippingDate,
-          school: list.school,
-          box: order.box,
-          file: list.id,
-        },
-      });
-      index.set(key, entries);
-    }
-  }
-  historicalByReference = index;
-  return index;
-}
-
 const orderType = (value: unknown) => {
   const reference = String(value ?? '')
     .trim()
@@ -120,15 +88,15 @@ export async function insertPackingOrders(
     await db.insert(packingListOrders).values(rows.slice(start, start + 8));
 }
 
-export async function findPackingListMatches(value: unknown, exact = false) {
+export async function findPackingListMatches(value: unknown) {
   const normalized = normalizeReference(value);
-  if (!normalized) return [];
   const digits = normalized.replace(/^[A-Z]+/, '');
-  const variants = exact ? [normalized] : [
+  const variants = [
     ...new Set(
       [normalized, digits, digits ? `PA${digits}` : ''].filter(Boolean),
     ),
   ];
+  if (!variants.length) return [];
   const db = getPackingDb();
   const current = await db
     .select({
@@ -145,30 +113,38 @@ export async function findPackingListMatches(value: unknown, exact = false) {
     )
     .where(inArray(packingListOrders.orderNumber, variants))
     .orderBy(desc(packingLists.shippingDate));
-  const index = getHistoricalByReference();
-  const historical = variants.flatMap((reference) => index.get(reference) ?? [])
-    .sort((a, b) => a.position - b.position)
-    .map(({ match }) => match);
-  const seen = new Set<string>();
+  const historical = historicalPackingLists.flatMap((list) =>
+    list.orders
+      .filter((order) =>
+        variants.includes(normalizeReference(order.orderNumber)),
+      )
+      .map((order) => ({
+        order: order.orderNumber,
+        date: order.shippingDate || list.shippingDate,
+        school: list.school,
+        box: order.box,
+        file: list.id,
+      })),
+  );
   return [...current, ...historical]
-    .filter((match) => {
-      const key = JSON.stringify([match.order, match.date, match.school, match.box]);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
+    .filter(
+      (match, index, all) =>
+        all.findIndex(
+          (candidate) =>
+            candidate.order === match.order &&
+            candidate.date === match.date &&
+            candidate.school === match.school &&
+            candidate.box === match.box,
+        ) === index,
+    )
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export async function listPackingLists(from = '', to = '') {
+export async function listPackingLists() {
   return getPackingDb()
     .select()
     .from(packingLists)
-    .where(and(
-      ne(packingLists.school, '__DELETED__'),
-      from ? gte(packingLists.shippingDate, from) : undefined,
-      to ? lte(packingLists.shippingDate, to) : undefined,
-    ))
+    .where(ne(packingLists.school, '__DELETED__'))
     .orderBy(
       asc(packingLists.school),
       desc(packingLists.shippingDate),

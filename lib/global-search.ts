@@ -24,12 +24,10 @@ export function wooSearchVariants(value: string) {
   if (!query) return [];
   const phone = searchDigits(query);
   const first = phone.length >= 5 ? phone : query;
-  const spanishPhone = /^[+\d\s().-]+$/.test(query) && /^(?:0034|34)?([6789]\d{8})$/.exec(phone);
-  const phoneVariants = spanishPhone ? [spanishPhone[1], `34${spanishPhone[1]}`] : [];
   const plain = query.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const words = query.split(/\s+/).filter((word) => word.length >= 3);
   const plainWords = plain.split(/\s+/).filter((word) => word.length >= 3);
-  return [first, ...phoneVariants, plain, ...words, ...plainWords].filter(
+  return [first, plain, ...words, ...plainWords].filter(
     (candidate, index, candidates) =>
       Boolean(candidate) && candidates.indexOf(candidate) === index,
   );

@@ -8,7 +8,7 @@ import './orden-fabricacion.css';
 
 const sizes = ['0/1', '2', '3', '4', '6', '8', '10', '12', '14', '16', '18', '20', '22', '24/26', 'ESP.'];
 type Data = Record<string, string> & { sizesJson: string };
-type Saved = { id: string; orderNumber: string; article: string; garment: string | null; customer: string | null; createdAt: string };
+type Saved = { id: string; orderNumber: string; article: string; garment: string; customer: string; imageData?: string; createdAt: string; data: Data };
 const empty = (): Data => ({ orderNumber: '', article: '', garment: '', customer: '', description: '', deliveryDate: '', customerOrder: '', markingDate: '', cuttingStart: '', cuttingEnd: '', pleatingStart: '', pleatingEnd: '', sewingStart: '', sewingEnd: '', mainFabricRef: '', mainFabricMaker: '', coord1Ref: '', coord1Maker: '', coord2Ref: '', coord2Maker: '', observations: '', markingNotes: '', sizesJson: JSON.stringify(Object.fromEntries(sizes.map((size) => [size, ['', '', '']]))) });
 
 function makeImage(data: Data) {
@@ -53,40 +53,17 @@ function wrap(c:CanvasRenderingContext2D,value:string,x:number,y:number,max:numb
 
 export default function ManufacturingOrderPage(){
   const [tab,setTab]=useState<'new'|'archive'>('new'); const [data,setData]=useState<Data>(empty); const [saved,setSaved]=useState<Saved[]>([]); const [busy,setBusy]=useState(false); const [message,setMessage]=useState('');
-  const [downloading, setDownloading] = useState('');
-  const [archiveNotice, setArchiveNotice] = useState('');
   const table=useMemo(()=>JSON.parse(data.sizesJson || '{}') as Record<string,string[]>,[data.sizesJson]);
   const change=(e:ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>setData({...data,[e.target.name]:e.target.value});
   const updateSize=(size:string,col:number,value:string)=>{const next={...table,[size]:[...(table[size]||['','',''])]}; next[size][col]=value; setData({...data,sizesJson:JSON.stringify(next)});};
-  const load=async()=>{const r=await fetch('/api/manufacturing-orders?summary=1', { cache: 'no-store' }); if(r.status===401){location.assign('/login');return;} const j=await r.json() as { orders?: Saved[] }; if(r.ok)setSaved(j.orders||[]);};
+  const load=async()=>{const r=await fetch('/api/manufacturing-orders'); if(r.status===401){location.assign('/login');return;} const j=await r.json() as { orders?: Saved[] }; if(r.ok)setSaved(j.orders||[]);};
   useEffect(()=>{void load();},[]);
   const submit=async()=>{setBusy(true);setMessage(''); try{const imageData=makeImage(data); const r=await fetch('/api/manufacturing-orders',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data,imageData})}); const j=await r.json() as { error?: string; id?: string; mondayError?: string }; if(!r.ok)throw new Error(j.error||'No se pudo guardar.'); setMessage(j.mondayError ? `Orden guardada en el registro (${j.id}). Monday: ${j.mondayError}` : `Orden guardada y sincronizada con Monday (${j.id}).`); setData(empty()); await load();}catch(e){setMessage(e instanceof Error?e.message:'No se pudo guardar.');}finally{setBusy(false);}};
-  function downloadCapture(source: Data, imageData?: string | null) {
-    const link = document.createElement('a');
-    link.href = imageData || makeImage(source);
-    link.download = `OF-${source.orderNumber || 'borrador'}.png`;
-    link.click();
-  }
-
-  async function downloadSavedOrder(id: string) {
-    setDownloading(id);
-    setArchiveNotice('');
-    try {
-      const response = await fetch(`/api/manufacturing-orders?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
-      if (response.status === 401) { location.assign('/login'); return; }
-      const result = await response.json() as { order?: { data: Data; imageData: string | null }; error?: string };
-      if (!response.ok || !result.order) throw new Error(result.error || 'No se pudo abrir la orden.');
-      downloadCapture(result.order.data, result.order.imageData);
-    } catch (error) {
-      setArchiveNotice(error instanceof Error ? error.message : 'No se pudo descargar la captura.');
-    } finally { setDownloading(''); }
-  }
+  const download=(row?:Saved)=>{const source=row?.data||data; const a=document.createElement('a');a.href=row?.imageData||makeImage(source);a.download=`OF-${source.orderNumber||'borrador'}.png`;a.click();};
   return <main className="of-page"><header className="of-top"><a href="/"><ArrowLeft/> Volver a Detalle</a><div><Image src="/paddy-logo-granate.png" alt="Paddy" width={45} height={45}/><span><b>ORDEN DE FABRICACIÓN</b><small>Producción 2027 · {manufacturingGroup}</small></span></div></header>
     <nav className="of-tabs"><button className={tab==='new'?'active':''} onClick={()=>setTab('new')}><Factory/>Nueva orden</button><button className={tab==='archive'?'active':''} onClick={()=>setTab('archive')}><Archive/>Registro de Ordenes <em>{saved.length}</em></button></nav>
-    {tab==='archive'?<section className="of-archive"><div className="of-heading"><div><p>HISTÓRICO</p><h1>Registro de Ordenes</h1></div><button onClick={()=>{setData(empty());setTab('new')}}><Plus/> Nueva orden</button></div>
-      {archiveNotice && <p className="of-message" role="alert">{archiveNotice}</p>}
-      <div className="of-list">{saved.map(row=><article key={row.id}><div><span>OF {row.orderNumber}</span><b>{row.article} · {row.garment}</b><small>{row.customer||'Sin cliente'} · {new Date(row.createdAt).toLocaleString('es-ES')}</small></div><button disabled={Boolean(downloading)} onClick={()=>void downloadSavedOrder(row.id)}><ImageDown/> {downloading === row.id ? 'Descargando…' : 'Captura'}</button></article>)}{!saved.length&&<p className="of-empty">Todavía no hay órdenes archivadas.</p>}</div></section>:
-    <section className="of-work"><div className="of-heading"><div><p>NUEVA ORDEN</p><h1>Completa la plantilla</h1><span>Al guardar, se actualizará Monday y se adjuntará la captura a la orden.</span></div><div><button className="secondary" onClick={()=>downloadCapture(data)}><ImageDown/> Vista PNG</button><button onClick={submit} disabled={busy}><Save/>{busy?'Guardando…':'Guardar y enviar'}</button></div></div>{message&&<div className={message.includes('sincronizada')?'of-message ok':'of-message'}>{message}</div>}
+    {tab==='archive'?<section className="of-archive"><div className="of-heading"><div><p>HISTÓRICO</p><h1>Registro de Ordenes</h1></div><button onClick={()=>{setData(empty());setTab('new')}}><Plus/> Nueva orden</button></div><div className="of-list">{saved.map(row=><article key={row.id}><div><span>OF {row.orderNumber}</span><b>{row.article} · {row.garment}</b><small>{row.customer||'Sin cliente'} · {new Date(row.createdAt).toLocaleString('es-ES')}</small></div><button onClick={()=>download(row)}><ImageDown/> Captura</button></article>)}{!saved.length&&<p className="of-empty">Todavía no hay órdenes archivadas.</p>}</div></section>:
+    <section className="of-work"><div className="of-heading"><div><p>NUEVA ORDEN</p><h1>Completa la plantilla</h1><span>Al guardar, se actualizará Monday y se adjuntará la captura a la orden.</span></div><div><button className="secondary" onClick={()=>download()}><ImageDown/> Vista PNG</button><button onClick={submit} disabled={busy}><Save/>{busy?'Guardando…':'Guardar y enviar'}</button></div></div>{message&&<div className={message.includes('sincronizada')?'of-message ok':'of-message'}>{message}</div>}
       <div className="of-sheet"><div className="of-sheet-head"><b>paddy</b><label>Nº <input name="orderNumber" value={data.orderNumber} onChange={change} required/></label></div><div className="of-grid three"><Field label="ARTÍCULO" name="article" value={data.article} onChange={change}/><Field label="PRENDA" name="garment" value={data.garment} onChange={change}/><Field label="CLIENTE" name="customer" value={data.customer} onChange={change}/></div><div className="of-grid desc"><Field label="DESCRIPCIÓN" name="description" value={data.description} onChange={change}/><Field label="FECHA ENTREGA" name="deliveryDate" type="date" value={data.deliveryDate} onChange={change}/><Field label="Nº PEDIDO" name="customerOrder" value={data.customerOrder} onChange={change}/></div>
       <div className="of-section-titles"><b>PRODUCCIÓN</b><b>TEJIDO</b></div><div className="of-production"><Phase title="MARCAJE" fields={[['F.M.','markingDate','date']]} data={data} change={change}/><Phase title="CORTE" fields={[['F.I.','cuttingStart','date'],['F.E.','cuttingEnd','date']]} data={data} change={change}/><Phase title="PLISADO/BORDADO" fields={[['F.E.','pleatingStart','date'],['F.R.','pleatingEnd','date']]} data={data} change={change}/><Phase title="COSIDO" fields={[['F.I.','sewingStart','date'],['F.F.','sewingEnd','date']]} data={data} change={change}/><Phase title="T. PRINCIPAL" fields={[['REF.','mainFabricRef','text'],['FAB.','mainFabricMaker','text']]} data={data} change={change}/><Phase title="T. COORDINADO" fields={[['REF.','coord1Ref','text'],['FAB.','coord1Maker','text']]} data={data} change={change}/><Phase title="T. COORDINADO" fields={[['REF.','coord2Ref','text'],['FAB.','coord2Maker','text']]} data={data} change={change}/></div>
       <div className="of-bottom"><table><thead><tr><th rowSpan={2}>TALLA</th><th colSpan={3}>REFERENCIAS</th></tr><tr>{[0, 1, 2].map((col) => (

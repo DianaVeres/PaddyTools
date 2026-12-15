@@ -3,7 +3,7 @@ import { recordPreparedDispatch } from '@/lib/prepared-dispatch-history';
 import { sessionActor } from '@/lib/session-operator';
 import { incidentRecords } from '@/db/schema';
 import { NextResponse } from 'next/server';
-import { hasPendingStorePickup, queueStorePickup } from '@/lib/store-pickup-queue';
+import { listPendingStorePickups, queueStorePickup } from '@/lib/store-pickup-queue';
 import { getSessionUser } from '@/lib/auth';
 import { incidentStatusUpdate } from '@/lib/incident-actions';
 import { validatedShipmentItems } from '@/lib/incident-preparation';
@@ -17,7 +17,9 @@ export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
     if (params.has('barcode')) return await prepareCatalogBarcode(params.get('barcode'));
-    return NextResponse.json({ rows: await listIncidents('shipments') });
+    const [rows, pickups] = await Promise.all([listIncidents('shipments'), listPendingStorePickups()]);
+    const queued = new Set(pickups.map((row) => row.id));
+    return NextResponse.json({ rows: rows.filter((row) => !queued.has('incidencia:' + row.id)) });
   } catch {
     return NextResponse.json({ error: 'No se pudieron cargar las incidencias o el catálogo.' }, { status: 502 });
   }
@@ -36,7 +38,7 @@ export async function POST(request: Request) {
   const items = validatedShipmentItems(body.items);
   if (!items) return NextResponse.json({ error: 'Revisa las prendas y unidades del envío.' }, { status: 400 });
   try {
-    if (await hasPendingStorePickup('incidencia:' + body.id))
+    if ((await listPendingStorePickups()).some((row) => row.id === 'incidencia:' + body.id))
       return NextResponse.json({ error: 'Esta incidencia ya está en Recogidas en tienda.' }, { status: 409 });
     const change = await incidentStatusUpdate({ id: body.id, sent: true }, user, {
       requirePendingShipment: true, shipmentItems: items, shipmentDestination: body.destination === 'store' ? undefined : body.destination,

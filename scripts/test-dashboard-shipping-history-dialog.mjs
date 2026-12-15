@@ -18,8 +18,7 @@ for (const fragment of [
   'Fecha de envío',
   'Pedido registrado',
   'No aparece en los PackingList',
-  '<Dialog open={open} onOpenChange={onOpenChange}>',
-  'No se pudo consultar el histórico de envíos',
+  '!loading && onOpenChange(nextOpen)',
 ]) {
   if (!component.includes(fragment))
     throw new Error(`El diálogo de envíos ha perdido: ${fragment}`);

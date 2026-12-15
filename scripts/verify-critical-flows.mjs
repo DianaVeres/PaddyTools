@@ -206,8 +206,7 @@ requireAll(
     'searchDigits',
     'customers?search=',
     'orders?customer=',
-    'const recentPageLimit = 10',
-    "headers.get('x-wp-totalpages')",
+    'Array.from({ length: 10 }',
   ],
   'La búsqueda de clientes en WooCommerce',
 );

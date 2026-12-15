@@ -40,10 +40,9 @@ const jsonMutation = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-export async function fetchOrderNotes(orderNumber: string, signal?: AbortSignal) {
+export async function fetchOrderNotes(orderNumber: string) {
   const data = await requestJson<{ notes?: OrderNoteRecord[] }>(
     `/api/order-notes?number=${encodeURIComponent(orderNumber)}`,
-    { cache: 'no-store', signal },
   );
   return data.notes || [];
 }
@@ -130,12 +129,9 @@ export function saveMondayReservation(body: unknown, editing: boolean) {
   );
 }
 
-export async function fetchShippingMatches(order: string, options?: { exact?: boolean; signal?: AbortSignal }) {
-  const params = new URLSearchParams({ order });
-  if (options?.exact) params.set('exact', '1');
+export async function fetchShippingMatches(order: string) {
   const data = await requestJson<{ matches?: DashboardShipment[] }>(
-    `/api/shipping?${params}`,
-    { cache: 'no-store', signal: options?.signal },
+    `/api/shipping?order=${encodeURIComponent(order)}`,
   );
   return data.matches || [];
 }
@@ -244,7 +240,6 @@ export async function searchExactConnected(input: {
   incidentId?: string;
   wooOrder: boolean;
   wooReference?: string;
-  wooSummaryOnly?: boolean;
 }, callbacks: {
   onOrder?: (order: DashboardOrder) => void;
   onIncident?: (incident: IncidentRecord) => void;
@@ -252,7 +247,7 @@ export async function searchExactConnected(input: {
   onTicket?: (ticket: StoreTicketRecord) => void;
 } = {}) {
   const wooPromise = input.wooOrder
-    ? fetch(`/api/search?number=${encodeURIComponent(input.wooReference || input.reference)}${input.wooSummaryOnly ? '&summary=1' : ''}`, {
+    ? fetch(`/api/search?number=${encodeURIComponent(input.wooReference || input.reference)}`, {
             cache: 'no-store',
           })
         .then((response) => safeJson<DashboardOrder>(response, 'WooCommerce'))

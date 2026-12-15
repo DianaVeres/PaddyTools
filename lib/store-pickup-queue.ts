@@ -36,9 +36,3 @@ export async function listPendingStorePickups() {
   ).all<PendingStorePickup>();
   return results;
 }
-
-export async function hasPendingStorePickup(id: string) {
-  return Boolean(await env.DB.prepare(
-    "SELECT 1 FROM store_pickup_queue WHERE id = ? AND collected_at IS NULL AND source <> 'undone'",
-  ).bind(id).first());
-}

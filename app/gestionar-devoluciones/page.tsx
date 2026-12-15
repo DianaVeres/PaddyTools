@@ -3,6 +3,7 @@
 import { ReturnsNavigation } from './returns-navigation';
 import { useRef, useState } from 'react';
 import { ScanBarcode } from 'lucide-react';
+import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { searchConnectedRecords, searchExactConnected } from '@/lib/dashboard-api';
@@ -11,7 +12,6 @@ import { normalizeReferenceInput } from '@/lib/global-search';
 import { isExactReturnReference, returnOrderReference, returnSearchTerm } from '@/lib/order-return';
 
 const TIMER_KEY = 'gestionar-devoluciones';
-type CameraScanner = typeof import('@/components/order-preparation/barcode-camera-scanner').BarcodeCameraScanner;
 
 type LookupMatch = {
   id: string;
@@ -36,24 +36,12 @@ type Receipt = { itemId: number; kind: 'return' | 'incident'; pickupId: string; 
 export default function ReturnsPage() {
   const input = useRef<HTMLInputElement>(null);
   const [reference, setReference] = useState('');
-  const [Camera, setCamera] = useState<CameraScanner | null>(null);
-  const [cameraLoading, setCameraLoading] = useState(false);
+  const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [result, setResult] = useState<OrderResult | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [matches, setMatches] = useState<LookupMatch[]>([]);
-
-  async function openCamera() {
-    setCameraLoading(true);
-    setNotice('');
-    try {
-      const { BarcodeCameraScanner } = await import('@/components/order-preparation/barcode-camera-scanner');
-      setCamera(() => BarcodeCameraScanner);
-    } catch {
-      setNotice('No se pudo cargar el lector QR. Puedes introducir la referencia del pedido manualmente.');
-    } finally { setCameraLoading(false); }
-  }
 
   async function openOrder(code: string) {
     if (!code.trim() || busy) return;
@@ -99,7 +87,7 @@ export default function ReturnsPage() {
     setNotice('');
     try {
       const connected = exact
-        ? await searchExactConnected({ reference, ticketReference: reference, wooOrder: linkedOrder.startsWith('PA') && linkedOrder !== reference, wooReference: linkedOrder, wooSummaryOnly: true })
+        ? await searchExactConnected({ reference, ticketReference: reference, wooOrder: linkedOrder.startsWith('PA') && linkedOrder !== reference, wooReference: linkedOrder })
         : null;
       const named = exact ? null : await searchConnectedRecords(term);
       const results: LookupMatch[] = [];
@@ -190,11 +178,11 @@ export default function ReturnsPage() {
       onSubmit={(event) => { event.preventDefault(); void search(reference); }}>
       <label htmlFor="return-order">QR, referencia, nombre o teléfono</label>
       <div className="grid min-w-0 gap-2 sm:grid-cols-[1fr_auto_auto]">
-        <Input id="return-order" ref={input} autoComplete="off" value={reference} disabled={busy || cameraLoading}
+        <Input id="return-order" ref={input} autoComplete="off" value={reference} disabled={busy}
           placeholder="Ej. PA51548, R11575 o nombre" onChange={(event) => setReference(event.target.value)} />
-        <Button type="submit" className="min-h-11" disabled={busy || cameraLoading || !reference.trim()}>Buscar</Button>
-        <Button type="button" className="min-h-11" variant="outline" disabled={busy || cameraLoading} onClick={() => void openCamera()}>
-          <ScanBarcode /> {cameraLoading ? 'Cargando lector…' : 'Escanear QR'}
+        <Button type="submit" className="min-h-11" disabled={busy || !reference.trim()}>Buscar</Button>
+        <Button type="button" className="min-h-11" variant="outline" disabled={busy} onClick={() => setCamera(true)}>
+          <ScanBarcode /> Escanear QR
         </Button>
       </div>
     </form>
@@ -269,8 +257,8 @@ export default function ReturnsPage() {
         </div>}
       </article>)}
     </section>}
-    {Camera && <Camera target="order" onClose={() => setCamera(null)} onScan={(code) => {
-      setCamera(null); void search(code);
+    {camera && <BarcodeCameraScanner target="order" onClose={() => setCamera(false)} onScan={(code) => {
+      setCamera(false); void search(code);
     }} />}
   </>;
 }

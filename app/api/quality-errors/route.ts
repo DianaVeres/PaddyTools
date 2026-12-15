@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { authUsers, kpiWorkLogs, qualityErrors } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
@@ -11,8 +11,10 @@ import {
 } from '@/lib/quality-error';
 
 const date = (value: string | null) => value?.slice(0, 10) || '';
+const inRange = (value: string, from: string, to: string) =>
+  (!from || value >= from) && (!to || value <= to);
 const sameWorker = (value: string, worker: string) =>
-  value.trim().toLowerCase() === worker;
+  !worker || value.trim().toLowerCase() === worker;
 
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
@@ -30,39 +32,26 @@ export async function GET(request: NextRequest) {
       { error: 'La fecha inicial no puede ser posterior a la final.' },
       { status: 400 },
     );
-  const [datedErrors, datedWorkLogs, users] = await Promise.all([
+  const [allErrors, allWorkLogs, users] = await Promise.all([
     getDb()
       .select()
       .from(qualityErrors)
-      .where(and(
-        from ? gte(qualityErrors.errorDate, from) : undefined,
-        to ? lte(qualityErrors.errorDate, to) : undefined,
-      ))
       .orderBy(desc(qualityErrors.errorDate), desc(qualityErrors.createdAt)),
-    getDb().select({
-      workerEmail: kpiWorkLogs.workerEmail,
-      workerName: kpiWorkLogs.workerName,
-      activity: kpiWorkLogs.activity,
-      orders: kpiWorkLogs.orders,
-      products: kpiWorkLogs.products,
-      packingLists: kpiWorkLogs.packingLists,
-    }).from(kpiWorkLogs)
-      .where(and(
-        from ? gte(kpiWorkLogs.workDate, from) : undefined,
-        to ? lte(kpiWorkLogs.workDate, to) : undefined,
-      ))
-      .orderBy(sql`${kpiWorkLogs}.rowid`),
+    getDb().select().from(kpiWorkLogs),
     getDb()
       .select({ email: authUsers.email, displayName: authUsers.displayName })
       .from(authUsers)
       .where(eq(authUsers.active, true)),
   ]);
-  const errors = worker
-    ? datedErrors.filter((row) => sameWorker(row.responsibleEmail, worker))
-    : datedErrors;
-  const workLogs = worker
-    ? datedWorkLogs.filter((row) => sameWorker(row.workerEmail, worker))
-    : datedWorkLogs;
+  const errors = allErrors.filter(
+    (row) =>
+      inRange(row.errorDate, from, to) &&
+      sameWorker(row.responsibleEmail, worker),
+  );
+  const workLogs = allWorkLogs.filter(
+    (row) =>
+      inRange(row.workDate, from, to) && sameWorker(row.workerEmail, worker),
+  );
   return NextResponse.json(
     {
       errors,

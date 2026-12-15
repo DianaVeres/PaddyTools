@@ -69,7 +69,7 @@ export function ReservationNotesCard({
           placeholder="Ejemplo: Ha llamado para consultar la fecha de entrega…"
           rows={3}
         />
-        <Button onClick={onSave} disabled={loading || !draft.trim()}>
+        <Button onClick={onSave} disabled={!draft.trim()}>
           Guardar nota
         </Button>
       </div>
