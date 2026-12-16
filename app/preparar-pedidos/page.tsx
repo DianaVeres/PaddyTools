@@ -31,6 +31,7 @@ import { buildEmailLink, buildWhatsAppLink } from '@/lib/contact-links';
 import { findPreparationItemByBarcode, indexPreparationBarcodes } from '@/lib/order-preparation-catalog';
 import { normalizeInventoryCode } from '@/lib/inventory-catalog';
 import { fetchSessionUser } from '@/lib/dashboard-api';
+import { normalizeReferenceInput, searchKey } from '@/lib/global-search';
 import {
   beginAutomaticWork,
   cancelAutomaticWork,
@@ -134,14 +135,13 @@ export default function PrepararPedidosPage() {
       setOrders(data.orders);
       setPreparedToday(data.preparedToday || []);
       setFinalizedToday(data.finalizedToday ?? data.preparedToday?.length ?? 0);
-      const requestedOrder = new URLSearchParams(window.location.search)
-        .get('order')
-        ?.trim()
-        .toUpperCase();
+      const requestedOrder = normalizeReferenceInput(
+        new URLSearchParams(window.location.search).get('order') || '',
+      );
       if (requestedOrder) {
         setReference(requestedOrder);
         const match = data.orders.find(
-          (order) => order.number.toUpperCase() === requestedOrder,
+          (order) => normalizeReferenceInput(order.number) === requestedOrder,
         );
         if (match) openOrder(match);
         window.history.replaceState({}, '', window.location.pathname);
@@ -168,13 +168,13 @@ export default function PrepararPedidosPage() {
     const byId = new Map<number, PreparationOrder>();
     const byNumber = new Map<string, PreparationOrder>();
     const entries = orders.map((order) => {
-      const number = order.number.toUpperCase();
+      const number = normalizeReferenceInput(order.number);
       if (!byId.has(order.id)) byId.set(order.id, order);
       if (!byNumber.has(number)) byNumber.set(number, order);
       return {
         order,
-        searchNumber: order.number.toLowerCase(),
-        searchCustomer: order.customer.toLowerCase(),
+        searchNumber: number,
+        searchCustomer: searchKey(order.customer),
         units: order.items.reduce((sum, item) => sum + item.quantity, 0),
         date: order.dateCreated ? new Date(order.dateCreated).toLocaleString('es-ES') : 'Sin fecha',
       };
@@ -182,10 +182,13 @@ export default function PrepararPedidosPage() {
     return { byId, byNumber, entries };
   }, [orders]);
   const visibleOrders = useMemo(() => {
-    const term = reference.trim().toLowerCase();
-    if (!term) return orderIndex.entries;
+    const query = reference.trim();
+    if (!query) return orderIndex.entries;
+    const number = normalizeReferenceInput(query);
+    const customer = query.startsWith('#') ? '' : searchKey(query);
     return orderIndex.entries.filter(
-      (entry) => entry.searchNumber.includes(term) || entry.searchCustomer.includes(term),
+      (entry) => (number && entry.searchNumber.includes(number)) ||
+        (customer && entry.searchCustomer.includes(customer)),
     );
   }, [orderIndex, reference]);
   const selectedOrder = selectedOrderId === null ? null : orderIndex.byId.get(selectedOrderId) ?? null;
@@ -281,9 +284,14 @@ export default function PrepararPedidosPage() {
 
   function showOrder(event: FormEvent) {
     event.preventDefault();
-    const value = reference.trim().toUpperCase();
-    const match = orderIndex.byNumber.get(value);
+    const query = reference.trim();
+    if (loading || finishing || !query) return;
+    const number = normalizeReferenceInput(query);
+    const exact = orderIndex.byNumber.get(number) ?? (/^\d+$/.test(number) ? orderIndex.byNumber.get(`PA${number}`) : undefined);
+    const isCustomerSearch = !query.startsWith('#') && !/^(?:PA)?\d+$/.test(number);
+    const match = exact ?? (isCustomerSearch && visibleOrders.length === 1 ? visibleOrders[0].order : undefined);
     if (match) openOrder(match);
+    else setSelectedOrderId(null);
   }
 
   function openOrder(order: PreparationOrder) {
@@ -590,7 +598,7 @@ export default function PrepararPedidosPage() {
               autoComplete="off"
             />
           </label>
-          <Button type="submit" disabled={!reference.trim()}>
+          <Button type="submit" disabled={loading || finishing || !reference.trim()}>
             <ScanLine /> Mostrar productos
           </Button>
         </form>
