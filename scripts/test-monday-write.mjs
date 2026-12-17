@@ -1,11 +1,34 @@
 import assert from 'node:assert/strict';
-import { mondayReservationValues } from '../lib/monday-write.ts';
+import { createMondayReservation, mondayReservationValues } from '../lib/monday-write.ts';
+
+import { mondayReservationDelivery } from '../lib/monday-reservation-delivery.ts';
+
+import { canPrepareReservation, isStorePickupReservation } from '../lib/reservation-preparation.ts';
+
+const legacy = { status: 'PARA PREPARAR', units: '2', pending: '0', sentUnits: '0' };
+assert.equal(canPrepareReservation(legacy), true);
+assert.equal(canPrepareReservation({ ...legacy, status: 'ENTREGADO/ENVIADO' }), false);
+assert.equal(canPrepareReservation({ ...legacy, sentUnits: '2' }), false);
+assert.equal(isStorePickupReservation('Recogida en tienda Paddy'), true);
+assert.equal(isStorePickupReservation('Entrega en la tienda'), true);
+assert.equal(isStorePickupReservation('Recogida en tienda, entrega en colegio'), false);
 
 const originalFetch = globalThis.fetch;
 try {
+  let created;
+  let delivered;
   globalThis.fetch = async (_url, options) => {
     const request = JSON.parse(options.body);
-    if (request.query.includes('boards(ids:$id)')) {
+    if (request.query.includes('create_item')) {
+      created = JSON.parse(request.variables.values);
+      return Response.json({ data: { create_item: { id: '789' } } });
+    }
+    if (request.query.includes('change_multiple_column_values')) {
+      delivered = JSON.parse(request.variables.values);
+      return Response.json({ data: { change_multiple_column_values: { id: '789' } } });
+    }
+    if (request.query.includes('items(ids:$ids)')) return Response.json({ data: { items: [] } });
+    if (request.query.includes('boards(ids:$id)') || request.query.includes('boards(ids:$board)')) {
       return new Response(
         JSON.stringify({
           data: {
@@ -14,6 +37,9 @@ try {
                 columns: [
                   { id: 'sent', title: 'U. ENVIADAS', type: 'numbers' },
                   { id: 'pending', title: 'U. PENDIENTES', type: 'numbers' },
+                  { id: 'pod', title: 'POD ENTREGADO', type: 'status' },
+                  { id: 'color_mm455nq5', title: 'Estado', type: 'status',
+                    settings_str: JSON.stringify({ labels: { 1: 'ENTREGADO/ENVIADO' } }) },
                 ],
               },
             ],
@@ -46,6 +72,26 @@ try {
   assert.equal(values.numeric_mm4574r6, 2);
   assert.equal(values.sent, 1);
   assert.equal(values.pending, 1);
+
+  await createMondayReservation('R789', {
+    customerId: '123', units: 3, sentUnits: 1, pending: 2, status: 'PARA PREPARAR', endDate: '2026-11-02',
+  }, 'TOKEN');
+  assert.equal(created.sent, 0);
+  assert.equal(created.pending, 3);
+  assert.equal(created.color_mm455nq5, undefined);
+  assert.equal(created.date_mm458zp2, undefined);
+
+  const delivery = await mondayReservationDelivery('TOKEN');
+  await delivery.deliver({ id: '789', status: '', units: '3', sentUnits: '1', pending: '2' });
+  assert.equal(delivered.sent, 3);
+  assert.equal(delivered.pending, 0);
+  assert.deepEqual(delivered.color_mm455nq5, { label: 'ENTREGADO/ENVIADO' });
+  assert.deepEqual(delivered.date_mm458zp2, {
+    date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date()),
+  });
+
+  await delivery.deliver({ id: '789', status: 'ENTREGADO/ENVIADO', units: '3', sentUnits: '3', pending: '0' }, true);
+  assert.deepEqual(delivered, { pod: { label: 'OK' } });
 
   await assert.rejects(
     mondayReservationValues({ school: 'PURISIMA' }, 'TOKEN'),

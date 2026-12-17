@@ -105,6 +105,7 @@ export function ReservationFormDialog({
               onNewCustomerChange={onNewCustomerChange}
             />
             <ReservationDetailsSection
+              editing={editing}
               draft={draft}
               options={options}
               articles={articles}

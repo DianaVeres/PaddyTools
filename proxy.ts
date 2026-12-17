@@ -44,6 +44,12 @@ export async function proxy(request: NextRequest) {
   if (!user && pathname === '/tic') return NextResponse.redirect(new URL('/login?next=/tic', request.url));
   if ((pathname === '/tic' || pathname.startsWith('/api/tic/')) && !isPermissionsAdmin(user?.email))
     return NextResponse.json({ error: 'Solo Administración puede gestionar permisos.' }, { status: user ? 403 : 401 });
+  if (user && pathname.replace(/\/$/, '') === '/preparar-pedidos' && !user.permissions.includes('pedidos')) {
+    if (user.permissions.includes('reservas'))
+      return NextResponse.redirect(new URL('/preparar-reservas', request.url));
+    if (user.permissions.includes('incidencias'))
+      return NextResponse.redirect(new URL('/incidencias/preparar', request.url));
+  }
   const requiredModule = moduleForPath(pathname);
   const packingLookup = request.method === 'GET' && user?.permissions.includes('packing') &&
     ['/api/search', '/api/monday', '/api/incidents'].includes(pathname) &&
@@ -63,5 +69,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/api/:path*', '/', '/seleccionar-personal', '/tic', '/fichas-tecnicas/:path*', '/preparar-pedidos/:path*', '/gestionar-devoluciones/:path*', '/preparar-reservas/:path*', '/incidencias/:path*', '/incidencias-app.html', '/packing-list/:path*', '/hotline/:path*', '/kpis/:path*', '/inventarios/:path*'],
+  matcher: ['/api/:path*', '/', '/seleccionar-personal', '/recogidas-tienda', '/orden-fabricacion/:path*', '/tic', '/fichas-tecnicas/:path*', '/preparar-pedidos/:path*', '/gestionar-devoluciones/:path*', '/preparar-reservas/:path*', '/incidencias/:path*', '/incidencias-app.html', '/packing-list/:path*', '/hotline/:path*', '/kpis/:path*', '/inventarios/:path*'],
 };

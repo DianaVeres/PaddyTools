@@ -180,7 +180,7 @@ a {
   border: 0;
 }
 .top-actions,
-.result-actions {
+.order-document-actions {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -188,10 +188,18 @@ a {
 .action-button {
   height: 40px;
 }
-.action-button.incident {
+.action-button.incident,
+.return-item-with-incident {
   background: #fff4ed;
+  border-color: #fed7bd;
+}
+.action-button.incident {
+  border-width: 1px;
+  border-style: solid;
+}
+.action-button.incident,
+.return-item-with-incident > span {
   color: #b94711;
-  border: 1px solid #fed7bd;
 }
 .action-button.incident:hover {
   background: #ffeadc;
@@ -331,7 +339,7 @@ a {
   max-width: 820px;
   margin-top: 14px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .search-quick-actions button {

@@ -149,9 +149,7 @@ export default function Home() {
   const [modal, setModal] = useState<Modal>(null);
   const [saved, setSaved] = useState('');
   const [returnUpdating, setReturnUpdating] = useState(false);
-  const [documentLoading, setDocumentLoading] = useState<
-    'invoice' | 'packing-slip' | null
-  >(null);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
   const reservationDialog = useDraggableDialog();
   const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
   const [hotlineContacts, setHotlineContacts] = useState<HotlineOrderContact[]>(
@@ -583,29 +581,25 @@ export default function Home() {
       setReturnUpdating(false);
     }
   }
-  async function downloadOrderDocument(type: 'invoice' | 'packing-slip') {
-    if (!order || documentLoading) return;
-    setDocumentLoading(type);
+  async function downloadOrderInvoice() {
+    if (!order || invoiceLoading) return;
+    setInvoiceLoading(true);
     setSaved('');
     try {
       const params = new URLSearchParams({
         orderId: String(order.id),
         orderNumber: order.number,
-        type,
+        type: 'invoice',
       });
       const url = URL.createObjectURL(await fetchOrderDocument(params));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${type === 'invoice' ? 'factura' : 'albaran-devolucion'}-${order.number}.pdf`;
+      link.download = `factura-${order.number}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setSaved(
-        type === 'invoice'
-          ? 'Factura descargada.'
-          : 'Albarán de devolución descargado.',
-      );
+      setSaved('Factura descargada.');
     } catch (error) {
       setSaved(
         error instanceof Error
@@ -613,13 +607,13 @@ export default function Home() {
           : 'No se pudo descargar el documento.',
       );
     } finally {
-      setDocumentLoading(null);
+      setInvoiceLoading(false);
     }
   }
   async function saveOrderNote() {
     const noteReference =
       order?.number ||
-      mondayRecords.find((record) => record.kind === 'reserva')?.reference;
+      mondayRecords.find((record) => record.kind === 'reserva')?.reference || incident?.orderNumber;
     const content = normalizeOrderNoteContent(noteDraft);
     if (!noteReference || !content) {
       setSaved('Escribe una nota antes de guardarla.');
@@ -645,7 +639,7 @@ export default function Home() {
   async function deleteOrderNote(note: OrderNote) {
     const noteReference =
       order?.number ||
-      mondayRecords.find((record) => record.kind === 'reserva')?.reference;
+      mondayRecords.find((record) => record.kind === 'reserva')?.reference || incident?.orderNumber;
     if (!noteReference || noteDeletingId) return;
     if (!window.confirm('¿Eliminar esta nota de PaddyTools?')) return;
     setNoteDeletingId(note.id);
@@ -670,10 +664,10 @@ export default function Home() {
   useEffect(() => {
     const noteReference =
       order?.number ||
-      mondayRecords.find((record) => record.kind === 'reserva')?.reference;
+      mondayRecords.find((record) => record.kind === 'reserva')?.reference || incident?.orderNumber;
     if (noteReference) void loadOrderNotes(noteReference);
     else setOrderNotes([]);
-  }, [order?.number, mondayRecords]);
+  }, [order?.number, mondayRecords, incident?.orderNumber]);
   useEffect(() => {
     if (!mondayUpdateIds) {
       setMondayUpdates([]);
@@ -798,11 +792,11 @@ export default function Home() {
       size: existing?.size || prefill?.size || '',
       units: Number(existing?.units || prefill?.units) || 1,
       sentUnits: Number(existing?.sentUnits) || 0,
-      pending: Number(existing?.pending || prefill?.units) || 0,
+      pending: existing ? Number(existing.pending) || 0 : Number(prefill?.units) || 1,
       paid: existing?.paid || 'SÍ',
       observations:
         existing?.observations || prefill?.observations || 'ENTREGA COLEGIO',
-      status: existing?.status || prefill?.status || 'PARA PREPARAR',
+      status: existing?.status || '',
       endDate: existing?.endDate || '',
       productionDate: existing?.productionDate || '',
       estimatedProduction: existing?.estimatedProduction || '',
@@ -1266,7 +1260,6 @@ export default function Home() {
           void search(undefined, match.orderNumber, match.id);
         }}
         onOpenPackingList={() => window.location.assign('/packing-list')}
-        onOpenPickups={() => void openRegistry('recogidas')}
         onOpenShipping={openShipping}
         onOpenIncidents={() => window.location.assign('/incidencias')}
       />
@@ -1286,13 +1279,7 @@ export default function Home() {
       {order && (
         <div className="workspace">
           <CreateIncidentButton onClick={openIncidentWorkspace} />
-          <OrderHeading
-            order={order}
-            documentLoading={documentLoading}
-            onDownloadDocument={(type) => void downloadOrderDocument(type)}
-            onRefresh={() => void search()}
-            onOpenWooCommerce={() => window.open(order.wooUrl, '_blank')}
-          />
+          <OrderHeading order={order} />
           <div className="content-grid">
             <section className="main-column">
               <Tabs defaultValue="resumen" className="record-tabs">
@@ -1375,6 +1362,12 @@ export default function Home() {
                 </TabsContent>
                 <TabsContent value="documentos" className="tab-body">
                   <OrderDocuments
+                    orderId={order.id}
+                    orderNumber={order.number}
+                    invoiceLoading={invoiceLoading}
+                    onDownloadInvoice={() => void downloadOrderInvoice()}
+                    onRefresh={() => void search()}
+                    onOpenWooCommerce={() => window.open(order.wooUrl, '_blank')}
                     incident={incident}
                     onView={showIncidentDocument}
                     onPrint={printIncidentDocument}

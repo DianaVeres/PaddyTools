@@ -1,6 +1,7 @@
 import { IncidentCard } from '@/components/dashboard/incident-card';
 import { CreateIncidentButton } from '@/components/dashboard/create-incident-button';
 import { MondayCards } from '@/components/dashboard/monday-cards';
+import { OrderNotesCard } from '@/components/dashboard/order-notes-card';
 import { ReservationNotesCard } from '@/components/dashboard/reservation-notes-card';
 import { HotlineContactsCard } from '@/components/dashboard/hotline-contacts-card';
 import type {
@@ -82,6 +83,11 @@ export function ConnectedResults({
         onPrintReservation={onPrintReservation}
         onEmailReservation={onEmailReservation}
       />
+      {incident && !mondayRecords.some((record) => record.kind === 'reserva') && (
+        <OrderNotesCard notes={notes} loading={notesLoading} kind={noteKind} draft={noteDraft}
+          deletingId={noteDeletingId} onKindChange={onNoteKindChange} onDraftChange={onNoteDraftChange}
+          onSave={onSaveNote} onDelete={onDeleteNote} />
+      )}
       {mondayRecords.some((record) => record.kind === 'reserva') && (
         <>
           <ReservationNotesCard

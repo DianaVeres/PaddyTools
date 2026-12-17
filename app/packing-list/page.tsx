@@ -225,20 +225,18 @@ export default function Home() {
     if (timer) setPackingTimerStarted(timer.startedIso);
   }, []);
 
-  async function loadDrafts(sync = false) {
+  async function loadDrafts() {
     try {
-      const response = await fetch(sync ? '/api/packing-drafts?sync=1' : '/api/packing-drafts', {
+      const response = await fetch('/api/packing-drafts', {
         cache: 'no-store',
       });
       const data = await readResponseJson<{
         drafts?: PackingDraft[];
-        syncWarning?: string;
         error?: string;
       }>(response);
       if (!response.ok)
         throw new Error(data.error || 'No se pudieron cargar los borradores.');
       setDrafts(data.drafts || []);
-      if (data.syncWarning) setMessage(data.syncWarning);
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -249,7 +247,7 @@ export default function Home() {
   }
 
   useEffect(() => {
-    void loadDrafts(true);
+    void loadDrafts();
   }, []);
 
   async function saveDraft() {
@@ -1344,7 +1342,7 @@ export default function Home() {
                   ))}
                 </select>
               </label>
-              <Button type="button" variant="outline" disabled={loading} onClick={() => void loadDrafts(true)}>
+              <Button type="button" variant="outline" disabled={loading} onClick={() => void loadDrafts()}>
                 Actualizar borradores
               </Button>
               <Button

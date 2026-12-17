@@ -15,6 +15,7 @@
     ].filter(Boolean).join('\n\n'),
     incident_date: text(row.incidentDate).slice(0, 10),
     solved: row.solved ? 1 : 0,
+    store_pickup: row.storePickup ? 1 : 0,
     shipping_required: row.shippingRequired ? 1 : 0,
     shipment_items: row.shipmentItems || [],
     shipment_school: row.shipmentSchool || '',
@@ -496,7 +497,9 @@
     const solvedInput = document.getElementById(solvedId);
     const actions = solvedInput?.closest('.actions');
     if (!actions || document.getElementById(requiredId)) return;
-    actions.insertAdjacentHTML('beforebegin', `<div class="actions"><label class="check"><input type="checkbox" id="${requiredId}"> Requiere envío</label>${sentExists ? '' : `<label class="check"><input type="checkbox" id="${sentId}"> Enviado</label>`}</div>`);
+    const before = solvedId === 'solved' ? document.getElementById('incidentDescription') || actions : actions;
+    const storePickupId = requiredId + 'StorePickup';
+    before.insertAdjacentHTML('beforebegin', `<div class="actions"><label class="check"><input type="checkbox" id="${requiredId}"> Requiere envío</label><label class="check"><input type="checkbox" id="${storePickupId}"> Recogida en tienda</label>${sentExists ? '' : `<label class="check"><input type="checkbox" id="${sentId}"> Enviado</label>`}</div>`);
   };
   addResolutionControls('solved', 'shippingRequired', 'sent');
   addResolutionControls('storeSolved', 'storeShippingRequired', 'storeSent', true);
@@ -590,13 +593,13 @@
     const schoolId = (prefix || 'order') + 'ShipmentSchool';
     section.innerHTML = `<label for="${schoolId}">Colegio</label><select id="${schoolId}"></select>
       <label style="margin-top:12px">Productos para enviar</label><div class="product-picker"></div>
-      <label style="margin-top:12px">Observaciones<textarea maxlength="1000"></textarea></label>
+      ${prefix ? '<label style="margin-top:12px">Observaciones<textarea maxlength="1000"></textarea></label>' : ''}
       <details style="margin-top:8px"><summary>Añadir prenda a mano</summary>
         <label>Prenda<input type="text" maxlength="220"></label>
         <label>Código (opcional)<input type="text" maxlength="100"></label>
         <button type="button">Añadir a la lista</button></details>`;
     required.closest('.actions').after(section);
-    const panel = { section, school: section.querySelector('select'), rows: section.querySelector('.product-picker'),
+    const panel = { section, notes: section.querySelector('textarea'), school: section.querySelector('select'), rows: section.querySelector('.product-picker'),
       products: [], loadId: 0, schoolLoadId: 0, chosenSchool: '' };
     shipmentPanels[prefix] = panel;
     panel.school.onchange = () => {
@@ -640,7 +643,7 @@
     panel.loadId++;
     panel.schoolLoadId++;
     panel.chosenSchool = text(row?.shipment_school);
-    panel.section.querySelector('textarea').value = text(row?.shipment_notes);
+    if (panel.notes) panel.notes.value = text(row?.shipment_notes);
     shipmentRows(panel, orderShipmentProducts(row), Array.isArray(row?.shipment_items) ? row.shipment_items : []);
   }
 
@@ -653,11 +656,12 @@
       return false;
     }
     record.shipment_school = panel.school.value;
-    record.shipment_notes = panel.section.querySelector('textarea').value.trim();
+    if (panel.notes) record.shipment_notes = panel.notes.value.trim();
     record.shipment_items = items;
     return true;
   }
 
+  const storePickupInput = (prefix) => document.getElementById((prefix ? prefix + 'ShippingRequired' : 'shippingRequired') + 'StorePickup');
   const syncResolutionControls = (prefix = '') => {
     const pickup = prefix === 'own' ? false : Boolean(document.getElementById(prefix ? `${prefix}PickupSchool` : 'pickupSchool')?.checked);
     const required = Boolean(document.getElementById(prefix ? `${prefix}ShippingRequired` : 'shippingRequired')?.checked);
@@ -667,13 +671,19 @@
       shipmentPanels[prefix].section.hidden = !required;
       if (required) void refreshShipmentSchool(prefix);
     }
+    const storePickup = storePickupInput(prefix);
+    const shippingInput = document.getElementById(prefix ? prefix + 'ShippingRequired' : 'shippingRequired');
+    if (shippingInput) shippingInput.disabled = Boolean(storePickup?.checked);
+    if (storePickup) storePickup.disabled = required;
     if (sentInput) sentInput.disabled = !required;
-    if (solvedInput) solvedInput.disabled = pickup || required;
-    if (!prefix) document.getElementById('solveBtn').disabled = pickup || required;
+    if (solvedInput) solvedInput.disabled = pickup || required || Boolean(storePickup?.checked);
+    if (!prefix) document.getElementById('solveBtn').disabled = pickup || required || Boolean(storePickup?.checked);
   };
   for (const prefix of ['', 'store', 'own']) {
     const required = document.getElementById(prefix ? `${prefix}ShippingRequired` : 'shippingRequired');
     const pickup = prefix === 'own' ? null : document.getElementById(prefix ? `${prefix}PickupSchool` : 'pickupSchool');
+    const storePickup = storePickupInput(prefix);
+    if (storePickup) storePickup.onchange = () => syncResolutionControls(prefix);
     if (required) required.onchange = () => {
       const sentInput = document.getElementById(prefix ? `${prefix}Sent` : 'sent');
       if (!required.checked && sentInput) sentInput.checked = false;
@@ -692,6 +702,7 @@
     showWithResolution(row);
     showShipment('', row);
     document.getElementById('shippingRequired').checked = Boolean(row.shipping_required);
+    storePickupInput('').checked = Boolean(row.store_pickup);
     document.getElementById('sent').checked = Boolean(row.sent);
     syncResolutionControls('');
   };
@@ -700,6 +711,7 @@
     showStoreWithResolution(row);
     showShipment('store', row);
     document.getElementById('storeShippingRequired').checked = Boolean(row.shipping_required);
+    storePickupInput('store').checked = Boolean(row.store_pickup);
     syncResolutionControls('store');
   };
   const showOwnWithResolution = showOwn;
@@ -707,6 +719,7 @@
     showOwnWithResolution(row);
     showShipment('own', row);
     document.getElementById('ownShippingRequired').checked = Boolean(row.shipping_required);
+    storePickupInput('own').checked = Boolean(row.store_pickup);
     document.getElementById('ownSent').checked = Boolean(row.sent);
     syncResolutionControls('own');
   };
@@ -715,6 +728,7 @@
     clearStoreWithResolution();
     showShipment('store', null);
     document.getElementById('storeShippingRequired').checked = false;
+    storePickupInput('store').checked = false;
     syncResolutionControls('store');
   };
   const clearOwnWithResolution = clearOwn;
@@ -722,12 +736,14 @@
     clearOwnWithResolution();
     showShipment('own', null);
     document.getElementById('ownShippingRequired').checked = false;
+    storePickupInput('own').checked = false;
     document.getElementById('ownSent').checked = false;
     syncResolutionControls('own');
   };
   const saveWithResolution = save;
   save = async function (force = false) {
     if (current) {
+      current.store_pickup = storePickupInput('').checked ? 1 : 0;
       current.shipping_required = document.getElementById('shippingRequired').checked ? 1 : 0;
       current.sent = document.getElementById('sent').checked ? 1 : 0;
       if (!applyShipment('', current, status)) return null;
@@ -737,6 +753,7 @@
   const saveStoreWithResolution = saveStore;
   saveStore = async function () {
     currentStore = currentStore || {};
+    currentStore.store_pickup = storePickupInput('store').checked ? 1 : 0;
     currentStore.shipping_required = document.getElementById('storeShippingRequired').checked ? 1 : 0;
     if (!applyShipment('store', currentStore, storeMessage)) return null;
     return saveStoreWithResolution();
@@ -744,6 +761,7 @@
   const saveOwnWithResolution = saveOwn;
   saveOwn = async function () {
     currentOwn = currentOwn || {};
+    currentOwn.store_pickup = storePickupInput('own').checked ? 1 : 0;
     currentOwn.shipping_required = document.getElementById('ownShippingRequired').checked ? 1 : 0;
     currentOwn.sent = document.getElementById('ownSent').checked ? 1 : 0;
     if (!applyShipment('own', currentOwn, ownMessage)) return null;
@@ -758,7 +776,7 @@
       input.checked = Boolean(row.solved);
       pill.textContent = row.solved ? 'Solucionada' : 'Pendiente';
       pill.classList.toggle('solved', Boolean(row.solved));
-      if (!row.solved && (row.pickup_school || row.shipping_required)) status('Esta incidencia se cerrará automáticamente cuando se completen todas sus acciones.','error');
+      if (!row.solved && (row.pickup_school || row.shipping_required || row.store_pickup)) status('Esta incidencia se cerrará automáticamente cuando se completen todas sus acciones.','error');
     } catch (error) {
       input.checked = !input.checked;
       status(error.message, 'error');
@@ -800,7 +818,7 @@
         if (!row) return;
         const solvedInput = tr.querySelector('.incident-state-control input');
         const sentInput = tr.querySelector('.sent-state')?.closest('label')?.querySelector('input');
-        if (solvedInput) solvedInput.disabled = Boolean(row.pickup_school || row.shipping_required);
+        if (solvedInput) solvedInput.disabled = Boolean(row.pickup_school || row.shipping_required || row.store_pickup);
         if (sentInput) sentInput.disabled = !row.shipping_required;
       });
     } catch {

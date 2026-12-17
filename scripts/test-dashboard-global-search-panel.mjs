@@ -25,11 +25,9 @@ for (const fragment of [
   'onSelectIncident(match)',
   'search-quick-actions',
   'onOpenPackingList',
-  'onOpenPickups',
   'onOpenShipping',
   'onOpenIncidents',
   'PackingList',
-  'Recogidas',
   '¿Envío?',
   'Incidencias',
 ]) {
@@ -56,12 +54,16 @@ for (const prop of [
   'void search(undefined, match.number)',
   'void search(undefined, match.orderNumber, match.id)',
   "window.location.assign('/packing-list')",
-  "openRegistry('recogidas')",
   'onOpenShipping={openShipping}',
   "window.location.assign('/incidencias')",
 ]) {
   if (!page.includes(prop))
     throw new Error(`La pantalla no entrega a la consulta global: ${prop}`);
 }
+
+if (component.includes('onOpenPickups') || page.includes('onOpenPickups='))
+  throw new Error('La portada vuelve a enlazar a Recogidas colegios.');
+if (!readFileSync(resolve(root, 'public/incidencias-app.html'), 'utf8').includes('Recogidas colegios'))
+  throw new Error('Falta el acceso a Recogidas colegios desde Incidencias.');
 
 console.log('Consulta global verificada.');

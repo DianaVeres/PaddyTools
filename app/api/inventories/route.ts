@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { inventoryCatalog, inventoryItems, inventorySessions } from '@/db/schema';
+import { inventoryCatalog, inventoryItems, inventorySessions, inventoryStmReference } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
 import { sessionActor } from '@/lib/session-operator';
-import { inventoryCodeCandidates, normalizeInventoryCode } from '@/lib/inventory-catalog';
+import { inventoryCodeCandidates, inventoryStockCode, normalizeInventoryCode } from '@/lib/inventory-catalog';
 
 const cleanBarcode = normalizeInventoryCode;
 
@@ -22,9 +22,12 @@ async function sessionWithItems(id: string) {
     .where(eq(inventoryItems.sessionId, id))
     .orderBy(desc(inventoryItems.lastScannedAt));
   const codes = [...new Set(rawItems.flatMap((item) => inventoryCodeCandidates(item.barcode)))];
-  const catalogRows = codes.length
-    ? await db.select().from(inventoryCatalog).where(inArray(inventoryCatalog.code, codes))
-    : [];
+  const catalogRows = [];
+  for (let i = 0; i < codes.length; i += 90) {
+    catalogRows.push(...await db.select().from(inventoryCatalog).where(inArray(inventoryCatalog.code, codes.slice(i, i + 90))));
+  }
+  const [reference] = await db.select().from(inventoryStmReference).where(eq(inventoryStmReference.sessionId, id));
+  const stock = new Map<string, number>(reference ? JSON.parse(reference.stockJson) : []);
   const catalog = new Map(catalogRows.map((row) => [row.code, row]));
   const items = rawItems.map((item) => {
     const product = inventoryCodeCandidates(item.barcode)
@@ -38,9 +41,11 @@ async function sessionWithItems(id: string) {
       colorDescription: product?.colorDescription || '',
       size: product?.size || '',
       sourceCode: product?.sourceCode || '',
+      stmQuantity: stock.get(inventoryStockCode(item.barcode))
+        ?? stock.get(inventoryStockCode(product?.sourceCode)) ?? null,
     };
   });
-  return { ...session, items };
+  return { ...session, items, stmStockImportedAt: reference?.importedAt ?? null };
 }
 
 export async function GET(request: NextRequest) {
@@ -191,6 +196,27 @@ export async function PATCH(request: NextRequest) {
 
   if (session.status !== 'draft')
     return NextResponse.json({ error: 'El inventario está cerrado.' }, { status: 409 });
+
+  if (action === 'import_stm_stock') {
+    const stock = new Map<string, number>();
+    if (!Array.isArray(body.stock) || !body.stock.length || body.stock.length > 20000)
+      return NextResponse.json({ error: 'El listado debe contener entre 1 y 20.000 referencias.' }, { status: 400 });
+    for (const row of body.stock) {
+      if (!Array.isArray(row) || typeof row[0] !== 'string' || !row[0].trim() ||
+          row[0].length > 40 || !Number.isSafeInteger(row[1]))
+        return NextResponse.json({ error: 'El listado contiene códigos o cantidades inválidos.' }, { status: 400 });
+      const key = inventoryStockCode(row[0]);
+      if (!key || (stock.has(key) && stock.get(key) !== row[1]))
+        return NextResponse.json({ error: `Código inválido o con cantidades distintas: ${row[0]}.` }, { status: 400 });
+      stock.set(key, row[1]);
+    }
+    const reference = { sessionId, stockJson: JSON.stringify([...stock]), importedAt: now.toISOString() };
+    await db.insert(inventoryStmReference).values(reference).onConflictDoUpdate({
+      target: inventoryStmReference.sessionId,
+      set: { stockJson: reference.stockJson, importedAt: reference.importedAt },
+    });
+    return NextResponse.json({ session: await sessionWithItems(sessionId) });
+  }
 
   if (action === 'close') {
     const items = await db

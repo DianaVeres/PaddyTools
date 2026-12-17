@@ -12,7 +12,6 @@ export type ReservationPrefill = {
   size: string;
   units: number;
   observations: 'ENTREGA COLEGIO' | 'RECOGIDA EN TIENDA' | 'ENVÍO A DOMICILIO';
-  status: 'PARA PREPARAR';
   returnTo: string;
 };
 

@@ -1,10 +1,9 @@
-import { env } from 'cloudflare:workers';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { packingListDrafts } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
-import { packedSchoolReferences, remainingPackingBoxes, syncExistingSchoolOrders } from '@/lib/school-packing-drafts';
+import { packedSchoolReferences, remainingPackingBoxes } from '@/lib/school-packing-drafts';
 import { parsePackingBoxes } from '@/lib/packing-references';
 import { packingSchoolKey } from '@/lib/school-matching';
 import { sessionActor } from '@/lib/session-operator';
@@ -31,11 +30,6 @@ export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
     return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
-  let syncWarning = '';
-  if (request.nextUrl.searchParams.get('sync') === '1') {
-    try { await syncExistingSchoolOrders(env as unknown as Record<string, string>, sessionActor(user)); }
-    catch { syncWarning = 'No se pudieron sincronizar todos los pedidos preparados de WooCommerce.'; }
-  }
   const drafts = await getDb()
     .select()
     .from(packingListDrafts)
@@ -43,7 +37,7 @@ export async function GET(request: NextRequest) {
   const references = drafts.filter((draft) => draft.id.startsWith('PLD-AUTO-'))
     .flatMap((draft) => parsePackingBoxes(draft.boxes).map((item) => item.orderNumber));
   const packed = await packedSchoolReferences(references);
-  return NextResponse.json({ syncWarning, drafts: drafts.map((draft) => draft.id.startsWith('PLD-AUTO-')
+  return NextResponse.json({ drafts: drafts.map((draft) => draft.id.startsWith('PLD-AUTO-')
     ? { ...draft, boxes: remainingPackingBoxes(draft.boxes, packed) } : draft).filter((draft) => draft.boxes) });
 }
 

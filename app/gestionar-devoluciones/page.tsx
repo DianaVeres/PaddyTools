@@ -26,6 +26,7 @@ type LookupMatch = {
 type OrderResult = {
   detail: { number: string; items: Array<{ id: number; name: string; size: string; sku: string; quantity: number }> };
   pickups: Array<{ id: string; incidentText: string; pickupDetails: string }>;
+  incidentItemIds?: number[];
   canMarkIncident: boolean;
   hasIncident: boolean;
   canCreateIncident: boolean;
@@ -146,7 +147,12 @@ export default function ReturnsPage() {
       if (!response.ok) throw new Error(data.error);
       if (receipt.kind === 'incident') {
         const id = receipt.pickupId || result.pickups[0]?.id;
-        setResult({ ...result, hasIncident: result.hasIncident || needsIncident, pickups: result.pickups.filter((pickup) => pickup.id !== id) });
+        setResult({
+          ...result,
+          hasIncident: result.hasIncident || needsIncident,
+          incidentItemIds: data.incidentCreated ? [...(result.incidentItemIds ?? []), receipt.itemId] : result.incidentItemIds,
+          pickups: result.pickups.filter((pickup) => pickup.id !== id),
+        });
       }
       let timingWarning = '';
       try {
@@ -167,7 +173,7 @@ export default function ReturnsPage() {
   }
 
   return <>
-    <ReturnsNavigation />
+    <ReturnsNavigation active="register" />
     <form className="grid min-w-0 gap-2 rounded-xl border bg-white p-3"
       onSubmit={(event) => { event.preventDefault(); void search(reference); }}>
       <label htmlFor="return-order">QR, referencia, nombre o teléfono</label>
@@ -203,12 +209,16 @@ export default function ReturnsPage() {
           cancelAutomaticWork(TIMER_KEY); setResult(null); setReceipt(null); setMatches([]); setNotice(''); input.current?.focus();
         }}>Leer otro pedido</Button>
       </div>
-      {result.detail.items.map((item) => <article className="grid min-w-0 gap-2 rounded-lg border p-3" key={item.id}>
+      {result.detail.items.map((item) => <article className={`grid min-w-0 gap-2 rounded-lg border p-3${result.incidentItemIds?.includes(item.id) ? " return-item-with-incident" : ""}`} key={item.id}>
+        {result.incidentItemIds?.includes(item.id) && <span className="text-sm font-semibold">Incidencia registrada</span>}
         <h2 className="break-words font-semibold">{item.name}</h2>
         <p>Talla {item.size} · {item.sku} · {item.quantity} uds. en el pedido</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" className="min-h-11" variant="outline" disabled={busy} onClick={() => select(item.id, 'return')}>Devolución</Button>
-          {result.canMarkIncident && <Button type="button" className="min-h-11" variant="outline" disabled={busy}
+          <Button type="button" className="min-h-11 aria-pressed:border-[#12304c] aria-pressed:bg-[#12304c] aria-pressed:text-white" variant="outline" disabled={busy}
+            aria-pressed={receipt?.itemId === item.id && receipt.kind === 'return'}
+            onClick={() => select(item.id, 'return')}>Devolución</Button>
+          {result.canMarkIncident && <Button type="button" className="min-h-11 aria-pressed:border-amber-700 aria-pressed:bg-amber-100 aria-pressed:text-amber-950" variant="outline" disabled={busy}
+            aria-pressed={receipt?.itemId === item.id && receipt.kind === 'incident'}
             onClick={() => select(item.id, 'incident')}>Incidencia</Button>}
         </div>
         {receipt?.itemId === item.id && <div className="grid min-w-0 gap-2 rounded-lg border bg-slate-50 p-2">

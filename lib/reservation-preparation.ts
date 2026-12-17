@@ -4,7 +4,7 @@ export function reservationBarcodeMatches(
   row: { code: string; size: string },
   product: { article: string; size: string },
 ) {
-  const article = (value: string) => foldSearchText(value.replace(/^\d+\/(?=\d+\/)/, '').split('/')[0]);
+  const article = (value: string) => foldSearchText(value.trim().replace(/^\d+\/(?=\d+[a-z]*\/)/i, '').split('/')[0]);
   const size = (value: string) => foldSearchText(value.replace(/^\s*(?:talla\s+|t\.\s*|t\s*(?=\d))/i, ''));
   return Boolean(row.code && row.size && product.article && product.size &&
     article(row.code) === article(product.article) && size(row.size) === size(product.size));
@@ -18,13 +18,32 @@ export function isDeliveredReservation(status: string) {
   return /^(?:RESERVA )?(?:ENTREGADA|ENTREGADO)(?: (?:ENVIADA|ENVIADO))?$/.test(searchKey(status));
 }
 
-export function canPrepareReservation(status: string, pending: string) {
-  return !isDeliveredReservation(status)
-    && !/ANULAD|CANCELAD|BLOQUEAD/.test(searchKey(status))
-    && (!pending.trim() || Number(pending) > 0);
+type ReservationUnits = { units: string; sentUnits?: string; pending: string; status: string };
+
+export function canPrepareReservation(row: ReservationUnits) {
+  const pending = reservationPendingUnits(row);
+  return !isDeliveredReservation(row.status)
+    && !/ANULAD|CANCELAD|BLOQUEAD/.test(searchKey(row.status))
+    && Number.isSafeInteger(pending) && pending > 0;
+}
+
+export function isStorePickupReservation(value: string) {
+  const observations = searchKey(value);
+  return /\b(?:RECOGIDA|RECOGER|ENTREGA) (?:(?:EN|EN LA) )?TIENDA\b/.test(observations)
+    && !/\b(?:COLEGIO|DOMICILIO)\b/.test(observations);
 }
 
 export function deliveredReservationLabel(labels: string[]) {
-  return labels.find((label) => searchKey(label) === 'RESERVA ENTREGADA ENVIADA')
-    ?? labels.find((label) => searchKey(label) === 'ENTREGADO ENVIADO');
+  return labels.find((label) => searchKey(label) === 'ENTREGADO ENVIADO')
+    ?? labels.find((label) => searchKey(label) === 'RESERVA ENTREGADA ENVIADA');
+}
+
+export function reservationPendingUnits(row: ReservationUnits) {
+  const sent = Number(row.sentUnits ?? 0);
+  const pending = Number(row.pending);
+  if (!row.pending.trim()) return Number(row.units) - sent;
+  // El formulario antiguo guardaba cero pendientes al crear una reserva libre.
+  if (pending === 0 && sent === 0 && ['', 'PARA PREPARAR'].includes(searchKey(row.status)))
+    return Number(row.units);
+  return pending;
 }

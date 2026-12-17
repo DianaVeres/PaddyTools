@@ -130,9 +130,11 @@ export async function updateIncidentStatus(changes: IncidentStatusChanges, actor
 export async function deleteStoredIncident(selector: IncidentSelector) {
   const stored = findStoredIncident(await readAllIncidentRows(), selector);
   if (!stored) return null;
-  await getDb()
-    .delete(incidentRecords)
-    .where(eq(incidentRecords.id, stored.id));
+  const removal = getDb().delete(incidentRecords).where(eq(incidentRecords.id, stored.id)).toSQL();
+  await env.DB.batch([
+    env.DB.prepare(removal.sql).bind(...removal.params),
+    env.DB.prepare("DELETE FROM store_pickup_queue WHERE id = ? AND collected_at IS NULL").bind('incidencia:' + stored.id),
+  ]);
   try {
     const images = JSON.parse(
       incidentTextValue(stored.data.images_json) || '[]',

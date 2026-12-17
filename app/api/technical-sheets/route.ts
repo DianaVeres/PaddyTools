@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc, eq, like, or } from 'drizzle-orm';
+import { asc, eq, gt, like, or } from 'drizzle-orm';
 import { getDb } from '@/db';
 import {
   stmTechnicalSheetColors,
@@ -34,12 +34,24 @@ export async function GET(request: NextRequest) {
   }
 
   const db = getDb();
+  const after = request.nextUrl.searchParams.get('exportAfter');
+  if (after !== null) {
+    const batch = await db.select({ id: stmTechnicalSheets.id })
+      .from(stmTechnicalSheets)
+      .where(after ? gt(stmTechnicalSheets.id, after) : undefined)
+      .orderBy(asc(stmTechnicalSheets.id))
+      .limit(101);
+    const ids = batch.slice(0, 100).map(({ id }) => id);
+    return NextResponse.json({ ids, next: batch.length > 100 ? ids.at(-1) : null });
+  }
+
+  const id = request.nextUrl.searchParams.get('id');
   const code = request.nextUrl.searchParams.get('code')?.trim();
-  if (code) {
+  if (id || code) {
     const [sheet] = await db
       .select()
       .from(stmTechnicalSheets)
-      .where(eq(stmTechnicalSheets.code, code))
+      .where(id ? eq(stmTechnicalSheets.id, id) : eq(stmTechnicalSheets.code, code ?? ''))
       .limit(1);
     if (!sheet)
       return NextResponse.json({ error: 'Ficha técnica no encontrada.' }, { status: 404 });

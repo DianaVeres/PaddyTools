@@ -84,6 +84,7 @@ export function mapStoredIncident(stored: StoredIncident, fallback = '') {
       incidentTextValue(row.incident_date) || incidentTextValue(row.created_at),
     solved: Boolean(Number(row.solved)),
     shippingRequired: Boolean(Number(row.shipping_required)),
+    storePickup: Boolean(Number(row.store_pickup)),
     sent: Boolean(Number(row.sent)),
     solvedAt: incidentTextValue(row.solved_at),
     updatedAt: incidentTextValue(row.updated_at),

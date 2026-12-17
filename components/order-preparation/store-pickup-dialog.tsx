@@ -8,7 +8,9 @@ import { PickupSignatureImage } from '@/components/pickup-signature-image';
 import { isPickupSignature, readPickupSignature, MAX_SIGNATURE_POINTS, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, storePickupDate,
   type PickupSignature, type SignaturePoint } from '@/lib/store-pickup';
 
-type StorePickupOrder = { orderId: number; orderNumber: string; customerName: string; completedAt: string };
+type StorePickupOrder = { orderNumber: string; customerName: string } & (
+  { kind: 'pedido'; orderId: number; completedAt: string } | { kind: 'reserva' | 'incidencia'; id: string }
+);
 
 export function StorePickupDialog({ order, onClose, onSaved }: {
   order: StorePickupOrder;
@@ -59,9 +61,11 @@ export function StorePickupDialog({ order, onClose, onSaved }: {
     setSaving(true);
     setError('');
     try {
-      const response = await fetch('/api/order-preparation/pickup', {
+      const endpoint = order.kind === 'pedido' ? '/api/order-preparation/pickup' : '/api/store-pickups';
+      const identity = order.kind === 'pedido' ? { orderId: order.orderId, completedAt: order.completedAt } : { id: order.id };
+      const response = await fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId: order.orderId, completedAt: order.completedAt, sameCustomer, recipient, signature }),
+        body: JSON.stringify({ ...identity, sameCustomer, recipient, signature }),
       });
       const result = await response.json() as { error?: string; receipt?: { content: string; pickup_signature: string } };
       if (!response.ok) throw new Error(result.error || 'No se pudo guardar la recogida.');
@@ -90,8 +94,8 @@ export function StorePickupDialog({ order, onClose, onSaved }: {
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
-        <DialogTitle>Recoger pedido</DialogTitle>
-        <DialogDescription>{storePickupDate(new Date())} · Pedido {order.orderNumber} · {order.customerName || 'Cliente sin nombre'}</DialogDescription>
+        <DialogTitle>Registrar recogida</DialogTitle>
+        <DialogDescription>{storePickupDate(new Date())} · {order.kind === 'pedido' ? 'Pedido' : order.kind === 'reserva' ? 'Reserva' : 'Incidencia'} {order.orderNumber} · {order.customerName || 'Cliente sin nombre'}</DialogDescription>
         <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           {order.customerName && <label className="flex items-center gap-2">
             <input type="checkbox" checked={sameCustomer} disabled={saving} onChange={(event) => setSameCustomer(event.target.checked)} />
