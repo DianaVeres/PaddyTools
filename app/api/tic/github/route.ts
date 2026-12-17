@@ -11,7 +11,45 @@ function token() {
   return (env as unknown as { GITHUB_TOKEN?: string }).GITHUB_TOKEN;
 }
 
-async function github(path: string, init?: RequestInit): Promise<any> {
+class GithubError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function filePath(path: string) {
+  if (path.split('/').some((part) => !part || part === '.' || part === '..'))
+    throw new Error('Ruta de archivo no válida.');
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
+type Ref = { object: { sha: string } };
+type FileInfo = {
+  type: string;
+  path: string;
+  sha: string;
+  content: string;
+  encoding: string;
+};
+type Run = {
+  id: number;
+  name: string;
+  head_branch: string;
+  status: string;
+  conclusion: string | null;
+  html_url: string;
+};
+type Pull = {
+  number: number;
+  title: string;
+  head: { ref: string };
+  html_url: string;
+};
+
+async function github<T>(path: string, init?: RequestInit): Promise<T> {
   const secret = token();
   if (!secret) throw new Error('GITHUB_TOKEN no está configurado.');
   const response = await fetch(`${API}${path}`, {
@@ -21,21 +59,32 @@ async function github(path: string, init?: RequestInit): Promise<any> {
       Authorization: `Bearer ${secret}`,
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'PaddyTools-TIC',
-      ...(init?.headers || {}),
     },
   });
-  const data = (await response.json().catch(() => ({}))) as any;
+  const data = (await response.json().catch(() => ({}))) as T & {
+    message?: string;
+  };
   if (!response.ok)
-    throw new Error(
-      typeof data?.message === 'string' ? data.message : `GitHub ${response.status}`,
+    throw new GithubError(
+      response.status,
+      typeof data?.message === 'string'
+        ? data.message
+        : `GitHub ${response.status}`,
     );
   return data;
 }
 
 function safeBranch(value: unknown) {
   const branch = typeof value === 'string' ? value.trim() : '';
-  if (!/^codex\/[a-z0-9][a-z0-9._/-]{2,80}$/i.test(branch))
-    throw new Error('La rama debe comenzar por codex/ y tener un nombre válido.');
+  if (
+    branch.includes('..') ||
+    branch.includes('//') ||
+    branch.endsWith('/') ||
+    !/^codex\/[a-z0-9][a-z0-9._/-]{2,80}$/i.test(branch)
+  )
+    throw new Error(
+      'La rama debe comenzar por codex/ y tener un nombre válido.',
+    );
   return branch;
 }
 
@@ -48,34 +97,68 @@ export async function GET(request: NextRequest) {
   if (!(await authorized(request)))
     return NextResponse.json({ error: 'Acceso restringido.' }, { status: 403 });
   try {
-    const ref = request.nextUrl.searchParams.get('ref') || 'main';
+    let ref = request.nextUrl.searchParams.get('ref') || 'main';
+    if (ref !== 'main') {
+      ref = safeBranch(ref);
+      try {
+        await github('/git/ref/heads/' + encodeURIComponent(ref));
+      } catch (error) {
+        if (!(error instanceof GithubError && error.status === 404))
+          throw error;
+        ref = 'main';
+      }
+    }
     const path = request.nextUrl.searchParams.get('path');
     if (path) {
-      const file = await github(`/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`);
-      if (file.type !== 'file') throw new Error('Selecciona un archivo.');
+      const file = await github<FileInfo>(
+        `/contents/${filePath(path)}?ref=${encodeURIComponent(ref)}`,
+      );
+      if (file.type !== 'file' || file.encoding !== 'base64')
+        throw new Error('Selecciona un archivo.');
       return NextResponse.json({
         path: file.path,
         sha: file.sha,
-        content: decodeURIComponent(escape(atob(String(file.content).replace(/\n/g, '')))),
+        content: new TextDecoder('utf-8', { fatal: true }).decode(
+          Uint8Array.from(atob(file.content), (c) => c.charCodeAt(0)),
+        ),
       });
     }
     const [repo, branches, pulls, runs] = await Promise.all([
-      github(''),
-      github('/branches?per_page=50'),
-      github('/pulls?state=open&per_page=20'),
-      github('/actions/runs?per_page=10'),
+      github<{ full_name: string; default_branch: string }>(''),
+      github<{ name: string }[]>('/branches?per_page=50'),
+      github<Pull[]>('/pulls?state=open&per_page=20'),
+      github<{ workflow_runs: Run[] }>('/actions/runs?per_page=10'),
     ]);
-    const tree = await github(`/git/trees/${encodeURIComponent(ref)}?recursive=1`);
+    const tree = await github<{ tree: { type: string; path: string }[] }>(
+      `/git/trees/${encodeURIComponent(ref)}?recursive=1`,
+    );
     return NextResponse.json({
       repository: repo.full_name,
       defaultBranch: repo.default_branch,
-      branches: branches.map((item: any) => item.name),
-      files: tree.tree.filter((item: any) => item.type === 'blob').map((item: any) => item.path),
-      pulls: pulls.map((item: any) => ({ number: item.number, title: item.title, branch: item.head.ref, url: item.html_url })),
-      runs: runs.workflow_runs.map((item: any) => ({ id: item.id, name: item.name, branch: item.head_branch, status: item.status, conclusion: item.conclusion, url: item.html_url })),
+      branches: branches.map((item) => item.name),
+      files: tree.tree
+        .filter((item) => item.type === 'blob')
+        .map((item) => item.path),
+      pulls: pulls.map((item) => ({
+        number: item.number,
+        title: item.title,
+        branch: item.head.ref,
+        url: item.html_url,
+      })),
+      runs: runs.workflow_runs.map((item) => ({
+        id: item.id,
+        name: item.name,
+        branch: item.head_branch,
+        status: item.status,
+        conclusion: item.conclusion,
+        url: item.html_url,
+      })),
     });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Error de GitHub.' }, { status: 400 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Error de GitHub.' },
+      { status: 400 },
+    );
   }
 }
 
@@ -84,41 +167,96 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Acceso restringido.' }, { status: 403 });
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const action = String(body.action || '');
+    const action = body.action;
     const branch = safeBranch(body.branch);
     if (action === 'save') {
-      const path = String(body.path || '').replace(/^\/+/, '');
-      if (!path || path.includes('..')) throw new Error('Ruta de archivo no válida.');
-      const main = await github('/git/ref/heads/main');
+      if (
+        typeof body.path !== 'string' ||
+        typeof body.content !== 'string' ||
+        typeof body.sha !== 'string' ||
+        !/^[a-f0-9]{40}$/.test(body.sha)
+      )
+        throw new Error('Vuelve a abrir el archivo antes de guardar.');
+      const path = filePath(body.path);
       try {
-        await github(`/git/ref/heads/${branch.replaceAll('/', '%2F')}`);
-      } catch {
-        await github('/git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: main.object.sha }) });
+        await github('/git/ref/heads/' + encodeURIComponent(branch));
+      } catch (error) {
+        if (!(error instanceof GithubError && error.status === 404))
+          throw error;
+        const main = await github<Ref>('/git/ref/heads/main');
+        await github('/git/refs', {
+          method: 'POST',
+          body: JSON.stringify({
+            ref: `refs/heads/${branch}`,
+            sha: main.object.sha,
+          }),
+        });
       }
-      let existing: any = null;
-      try {
-        existing = await github(`/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}`);
-      } catch {}
-      const encoded = btoa(unescape(encodeURIComponent(String(body.content ?? ''))));
-      const result = await github(`/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
+      const encoded = btoa(
+        Array.from(new TextEncoder().encode(body.content), (byte) =>
+          String.fromCharCode(byte),
+        ).join(''),
+      );
+      const result = await github<{
+        commit: { sha: string };
+        content: { sha: string };
+      }>(`/contents/${path}`, {
         method: 'PUT',
-        body: JSON.stringify({ message: String(body.message || `TIC: actualizar ${path}`), content: encoded, branch, ...(existing?.sha ? { sha: existing.sha } : {}) }),
+        body: JSON.stringify({
+          message: `TIC: actualizar ${body.path}`,
+          content: encoded,
+          branch,
+          sha: body.sha,
+        }),
       });
-      return NextResponse.json({ ok: true, commit: result.commit?.sha });
+      return NextResponse.json({
+        ok: true,
+        commit: result.commit.sha,
+        sha: result.content.sha,
+      });
     }
     if (action === 'pull-request') {
-      const result = await github('/pulls', {
+      const result = await github<Pull>('/pulls', {
         method: 'POST',
-        body: JSON.stringify({ title: String(body.title || `Cambios desde TIC: ${branch}`), head: branch, base: 'main', body: String(body.description || 'Cambios preparados desde el Centro de desarrollo de PaddyTools. Revisar pruebas antes de confirmar producción.'), draft: true }),
+        body: JSON.stringify({
+          title: `Cambios desde TIC: ${branch}`,
+          head: branch,
+          base: 'main',
+          body: 'Cambios preparados desde el Centro de desarrollo de PaddyTools. Revisar pruebas antes de confirmar producción.',
+          draft: true,
+        }),
       });
-      return NextResponse.json({ ok: true, url: result.html_url, number: result.number });
+      return NextResponse.json({
+        ok: true,
+        url: result.html_url,
+        number: result.number,
+      });
     }
     if (action === 'run-tests') {
-      await github('/actions/workflows/validate.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: branch }) });
+      await github('/actions/workflows/validate.yml/dispatches', {
+        method: 'POST',
+        body: JSON.stringify({ ref: branch }),
+      });
       return NextResponse.json({ ok: true });
     }
     throw new Error('Acción no permitida.');
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'No se pudo completar la acción.' }, { status: 400 });
+    if (error instanceof GithubError && error.status === 409)
+      return NextResponse.json(
+        {
+          error:
+            'Conflicto de versiones. Conserva tus cambios y vuelve a abrir el archivo.',
+        },
+        { status: 409 },
+      );
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : 'No se pudo completar la acción.',
+      },
+      { status: 400 },
+    );
   }
 }
