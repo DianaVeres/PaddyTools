@@ -16,8 +16,10 @@ export default function TicHomePage() {
         <h1>TIC</h1>
         <span>Selecciona el área que quieres gestionar.</span>
       </header>
+      {/* Las tres tarjetas usan navegación directa para evitar fallos de transición en Vinext. */}
       <section className="tic-home-grid">
-        <Link href="/tic/permisos">
+        {/* oxlint-disable-next-line next/no-html-link-for-pages */}
+        <a href="/tic/permisos">
           <ShieldCheck />
           <div>
             <b>Permisos</b>
@@ -25,8 +27,9 @@ export default function TicHomePage() {
               Usuarios, altas, bajas, personal de tienda y permisos de acceso.
             </span>
           </div>
-        </Link>
-        <Link href="/tic/bases-datos">
+        </a>
+        {/* oxlint-disable-next-line next/no-html-link-for-pages */}
+        <a href="/tic/bases-datos">
           <Database />
           <div>
             <b>Base de datos</b>
@@ -35,8 +38,7 @@ export default function TicHomePage() {
               almacenada en D1.
             </span>
           </div>
-        </Link>
-        {/* Carga completa para abrir el editor aunque falle la navegación interna de Vinext. */}
+        </a>
         {/* oxlint-disable-next-line next/no-html-link-for-pages */}
         <a href="/tic/desarrollo">
           <Code2 />
