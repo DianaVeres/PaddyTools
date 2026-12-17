@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Database, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Code2, Database, ShieldCheck } from 'lucide-react';
 import './tic.css';
 
 export default function TicHomePage() {
@@ -31,6 +31,16 @@ export default function TicHomePage() {
             <span>
               Vista técnica para desarrolladores de la copia íntegra de STM
               almacenada en D1.
+            </span>
+          </div>
+        </a>
+        <a href="/tic/desarrollo">
+          <Code2 />
+          <div>
+            <b>Desarrollo</b>
+            <span>
+              Edita PaddyTools en una rama segura, ejecuta las pruebas y prepara
+              la revisión antes de publicar.
             </span>
           </div>
         </a>
