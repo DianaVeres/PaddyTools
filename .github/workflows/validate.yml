@@ -20,6 +20,8 @@ jobs:
       - run: pnpm exec tsc --noEmit --incremental false
       - run: node scripts/test-tic-github.mjs
       - run: pnpm verify:critical-flows
+      - run: pnpm verify:packing-list-worker
+      - run: pnpm verify:packing-integration
       - run: pnpm test:inventory-module
       - run: pnpm test:technical-sheets-page
       - run: pnpm run build
@@ -35,4 +37,4 @@ jobs:
           node-version: 22.13.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run lint
+      - run: pnpm run lint:ci

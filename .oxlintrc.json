@@ -23,6 +23,7 @@
     "typeCheck": true
   },
   "ignorePatterns": [
+    "workers/packing-list/deployed/**",
     ".next/**",
     ".vinext/**",
     "out/**",

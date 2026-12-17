@@ -104,6 +104,7 @@
     "deploy:production": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-production.ps1",
     "start": "wrangler dev --config dist/server/wrangler.json",
     "lint": "oxlint",
+    "lint:ci": "node scripts/check-lint.mjs",
     "format": "oxfmt",
     "db:generate": "drizzle-kit generate",
     "auth:create-links": "node scripts/create-activation-links.mjs"

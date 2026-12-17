@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { ArrowLeft, Code2, Database, ShieldCheck } from 'lucide-react';
 import './tic.css';
 
@@ -7,15 +9,15 @@ export default function TicHomePage() {
   return (
     <main className="tic-home">
       <header>
-        <a href="/">
+        <Link href="/">
           <ArrowLeft /> Volver a PaddyTools
-        </a>
+        </Link>
         <p>ADMINISTRACIÓN · ACCESO RESTRINGIDO</p>
         <h1>TIC</h1>
         <span>Selecciona el área que quieres gestionar.</span>
       </header>
       <section className="tic-home-grid">
-        <a href="/tic/permisos">
+        <Link href="/tic/permisos">
           <ShieldCheck />
           <div>
             <b>Permisos</b>
@@ -23,8 +25,8 @@ export default function TicHomePage() {
               Usuarios, altas, bajas, personal de tienda y permisos de acceso.
             </span>
           </div>
-        </a>
-        <a href="/tic/bases-datos">
+        </Link>
+        <Link href="/tic/bases-datos">
           <Database />
           <div>
             <b>Base de datos</b>
@@ -33,8 +35,8 @@ export default function TicHomePage() {
               almacenada en D1.
             </span>
           </div>
-        </a>
-        <a href="/tic/desarrollo">
+        </Link>
+        <Link href="/tic/desarrollo">
           <Code2 />
           <div>
             <b>Desarrollo</b>
@@ -43,7 +45,7 @@ export default function TicHomePage() {
               la revisión antes de publicar.
             </span>
           </div>
-        </a>
+        </Link>
       </section>
     </main>
   );

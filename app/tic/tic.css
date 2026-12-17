@@ -506,7 +506,8 @@
 .db-modes button.active { background: #126057; border-color: #34a891; }
 .db-modes .db-help-button { margin-left: auto; border-color: #7c6bb3; color: #ddd6fe; }
 .db-modes svg, .sql-console button svg { width: 16px; }
-.db-help-backdrop { position: fixed; inset: 0; z-index: 50; background: #05070bcc; display: grid; place-items: center; padding: 20px; }
+.db-help::backdrop { background: #05070bcc; }
+dialog.db-help { margin: auto; padding: 0; color: inherit; }
 .db-help { width: min(850px, 100%); max-height: 90vh; overflow: auto; background: #171b22; border: 1px solid #465164; border-radius: 15px; box-shadow: 0 25px 80px #000b; }
 .db-help > header { position: sticky; top: 0; z-index: 2; background: #171b22; display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid #2b3340; }
 .db-help > header p { margin: 0 0 5px; color: #a78bfa; font-size: 10px; letter-spacing: .14em; }

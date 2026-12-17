@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
@@ -13,6 +15,11 @@ import {
   Table2,
 } from 'lucide-react';
 import '../tic.css';
+
+function cellText(value: unknown) {
+  if (value == null) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
 
 type TableInfo = { name: string; label: string; count: number };
 type Column = { name: string; type: string; notnull: number; pk: number };
@@ -46,31 +53,39 @@ export default function TicDatabasePage() {
   const [databaseKey, setDatabaseKey] = useState('gestion');
   const [page, setPage] = useState(1);
   const [json, setJson] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const requestKey = JSON.stringify([databaseKey, selected, page]);
+  const [loadedKey, setLoadedKey] = useState('');
+  const loading = requestKey !== loadedKey;
   const [mode, setMode] = useState<'explorer' | 'sql'>('explorer');
   const [sql, setSql] = useState('SELECT * FROM stm_technical_sheets LIMIT 50');
   const [query, setQuery] = useState<QueryData>({});
   const [querying, setQuerying] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   useEffect(() => {
-    void fetch(`/api/tic/database?database=${databaseKey}`, { cache: 'no-store' })
+    const controller = new AbortController();
+    void fetch(`/api/tic/database?database=${databaseKey}`, { signal: controller.signal, cache: 'no-store' })
       .then(async (r) => (await r.json()) as Data)
       .then((next) => {
+        if (controller.signal.aborted) return;
         setMeta(next);
         const first = next.tables?.[0]?.name;
         if (first) setSelected(first);
-      });
+      })
+      .catch(() => { if (!controller.signal.aborted) setMeta({error: 'No se pudo cargar el catálogo.'}); });
+    return () => controller.abort();
   }, [databaseKey]);
   useEffect(() => {
-    setLoading(true);
+    const controller = new AbortController();
     void fetch(
       `/api/tic/database?database=${databaseKey}&table=${encodeURIComponent(selected)}&page=${page}`,
-      { cache: 'no-store' },
+      { cache: 'no-store', signal: controller.signal },
     )
       .then(async (r) => (await r.json()) as Data)
-      .then(setData)
-      .finally(() => setLoading(false));
-  }, [databaseKey, selected, page]);
+      .then(next => { if (!controller.signal.aborted) setData(next); })
+      .catch(() => { if (!controller.signal.aborted) setData({error: 'No se pudieron cargar los datos.'}); })
+      .finally(() => { if (!controller.signal.aborted) setLoadedKey(requestKey); });
+    return () => controller.abort();
+  }, [databaseKey, selected, page, requestKey]);
   const choose = (name: string) => {
     setSelected(name);
     setPage(1);
@@ -91,9 +106,9 @@ export default function TicDatabasePage() {
   return (
     <main className="db-page">
       <header>
-        <a href="/tic">
+        <Link href="/tic">
           <ArrowLeft /> TIC
-        </a>
+        </Link>
         <p>BASE DE DATOS · DESARROLLADORES</p>
         <h1>
           <Database /> Copia STM
@@ -102,6 +117,7 @@ export default function TicDatabasePage() {
           {meta.database || 'gestion-unificada-db'} · {meta.source || 'D1'}
         </span>
       </header>
+      {meta.error && <div className="db-error">{meta.error}</div>}
       <div className="db-selector">
         <label htmlFor="database">Base de datos</label>
         <select id="database" value={databaseKey} onChange={(event) => { setDatabaseKey(event.target.value); setPage(1); setQuery({}); }}>
@@ -123,8 +139,10 @@ export default function TicDatabasePage() {
         </button>
       </nav>
       {helpOpen && (
-        <div className="db-help-backdrop" role="presentation" onMouseDown={() => setHelpOpen(false)}>
-          <section className="db-help" role="dialog" aria-modal="true" aria-labelledby="db-help-title" onMouseDown={(event) => event.stopPropagation()}>
+        <dialog className="db-help" aria-labelledby="db-help-title"
+          ref={node => { if (node && !node.open) node.showModal(); }}
+          onClose={() => setHelpOpen(false)}
+          closedby="any">
             <header>
               <div>
                 <p>AYUDA PARA DESARROLLADORES</p>
@@ -159,8 +177,7 @@ export default function TicDatabasePage() {
               </div>
               <div className="db-help-note"><b>Importante:</b> esta herramienta es de solo lectura. No permite crear, cambiar ni borrar datos.</div>
             </div>
-          </section>
-        </div>
+        </dialog>
       )}
       {mode === 'sql' ? (
         <section className="sql-console">
@@ -190,7 +207,7 @@ export default function TicDatabasePage() {
                 <table>
                   <thead><tr>{query.columns?.map((column) => <th key={column}>{column}</th>)}</tr></thead>
                   <tbody>{query.rows.map((row, index) => (
-                    <tr key={index}>{query.columns?.map((column) => <td key={column}>{typeof row[column] === 'object' ? JSON.stringify(row[column]) : String(row[column] ?? '')}</td>)}</tr>
+                    <tr key={index}>{query.columns?.map((column) => <td key={column}>{cellText(row[column])}</td>)}</tr>
                   ))}</tbody>
                 </table>
               </div>
@@ -256,9 +273,7 @@ export default function TicDatabasePage() {
                     <tr key={index}>
                       {data.columns?.map((column) => (
                         <td key={column.name}>
-                          {typeof row[column.name] === 'object'
-                            ? JSON.stringify(row[column.name])
-                            : String(row[column.name] ?? '')}
+                          {cellText(row[column.name])}
                         </td>
                       ))}
                     </tr>
