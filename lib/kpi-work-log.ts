@@ -78,6 +78,15 @@ const count = (value: unknown) => {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
 };
 
+export function kpiWorkLogDetails(input: Record<string, unknown> = {}) {
+  return {
+    orders: count(input.orders),
+    products: count(input.products),
+    packingLists: count(input.packingLists),
+    notes: String(input.notes || '').trim().slice(0, 500),
+  };
+}
+
 export function validateKpiWorkLog(input: Record<string, unknown>) {
   const workDate = String(input.workDate || '').slice(0, 10);
   const activity = String(input.activity || '') as KpiActivity;
@@ -91,9 +100,8 @@ export function validateKpiWorkLog(input: Record<string, unknown>) {
     throw new Error('Selecciona la tarea realizada.');
   if (!minutes)
     throw new Error('La hora final debe ser posterior a la inicial.');
-  const orders = count(input.orders);
-  const products = count(input.products);
-  const packingLists = count(input.packingLists);
+  const details = kpiWorkLogDetails(input);
+  const { orders, products, packingLists } = details;
   if (
     !orders &&
     !products &&
@@ -112,11 +120,6 @@ export function validateKpiWorkLog(input: Record<string, unknown>) {
     startedAt,
     endedAt,
     minutes,
-    orders,
-    products,
-    packingLists,
-    notes: String(input.notes || '')
-      .trim()
-      .slice(0, 500),
+    ...details,
   };
 }

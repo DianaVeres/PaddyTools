@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { STORE_SESSION_EMAIL, type SessionOperator } from './session-operator';
 import { parsePermissions, type AppPermission } from './module-permissions';
+import { finishMaintenanceTimerStatements } from '@/lib/kpi-maintenance-timer';
 export { APP_PERMISSIONS, parsePermissions, serializePermissions, type AppPermission } from './module-permissions';
 
 /**
@@ -123,6 +124,11 @@ export function cookieValue(request: Request, name: string) {
   return '';
 }
 
+export async function sessionTokenHash(request: Request) {
+  const token = cookieValue(request, SESSION_COOKIE);
+  return token ? sha256(token) : null;
+}
+
 export async function findUser(email: string) {
   return database().prepare(
     'SELECT email, display_name, password_hash, active FROM auth_users WHERE email = ? LIMIT 1',
@@ -143,15 +149,15 @@ export async function createSession(email: string) {
 
 export async function getSessionUser(request: Request): Promise<AuthUser | null> {
   // Una sesión solo vale si existe, no ha caducado y el usuario sigue activo.
-  const token = cookieValue(request, SESSION_COOKIE);
-  if (!token) return null;
+  const tokenHash = await sessionTokenHash(request);
+  if (!tokenHash) return null;
   const row = await database().prepare(
     `SELECT u.email, u.display_name, u.permissions, o.email AS operator_email,
        o.display_name AS operator_name
      FROM auth_sessions s JOIN auth_users u ON u.email = s.user_email
      LEFT JOIN store_operators o ON o.email = s.operator_email
      WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1 LIMIT 1`,
-  ).bind(await sha256(token), Date.now()).first<{
+  ).bind(tokenHash, Date.now()).first<{
     email: string; display_name: string; permissions: string;
     operator_email: string | null; operator_name: string | null;
   }>();
@@ -187,8 +193,12 @@ export async function setStoreOperator(request: Request, email: string | null) {
 }
 
 export async function deleteSession(request: Request) {
-  const token = cookieValue(request, SESSION_COOKIE);
-  if (token) await database().prepare('DELETE FROM auth_sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+  const tokenHash = await sessionTokenHash(request);
+  if (!tokenHash) return;
+  await database().batch([
+    ...finishMaintenanceTimerStatements(tokenHash),
+    database().prepare('DELETE FROM auth_sessions WHERE token_hash = ?').bind(tokenHash),
+  ]);
 }
 
 export async function activateUser(token: string, password: string) {
