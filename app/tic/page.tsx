@@ -36,7 +36,9 @@ export default function TicHomePage() {
             </span>
           </div>
         </Link>
-        <Link href="/tic/desarrollo">
+        {/* Carga completa para abrir el editor aunque falle la navegación interna de Vinext. */}
+        {/* oxlint-disable-next-line next/no-html-link-for-pages */}
+        <a href="/tic/desarrollo">
           <Code2 />
           <div>
             <b>Desarrollo</b>
@@ -45,7 +47,7 @@ export default function TicHomePage() {
               la revisión antes de publicar.
             </span>
           </div>
-        </Link>
+        </a>
       </section>
     </main>
   );
