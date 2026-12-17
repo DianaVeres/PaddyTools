@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import '../tic.css';
+import { Releases } from './releases';
 
 type Hub = {
   repository: string;
@@ -32,12 +33,15 @@ type Hub = {
 export default function DevelopmentPage() {
   const [hub, setHub] = useState<Hub | null>(null);
   const [branch, setBranch] = useState('codex/cambio-tic');
+  const [saved, setSaved] = useState('');
+  const [revision, setRevision] = useState(0);
   const [sha, setSha] = useState('');
   const [path, setPath] = useState('');
   const [content, setContent] = useState('');
   const [filter, setFilter] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const dirty = content !== saved;
   const files = useMemo(
     () =>
       (hub?.files || [])
@@ -72,6 +76,7 @@ export default function DevelopmentPage() {
     };
   }, []);
   async function openFile(file: string) {
+    if (dirty && !window.confirm('¿Descartar los cambios sin guardar?')) return;
     setBusy(true);
     setMessage('');
     try {
@@ -87,6 +92,7 @@ export default function DevelopmentPage() {
       if (!res.ok || !data.sha || typeof data.content !== 'string')
         throw new Error(data.error || 'No se pudo abrir el archivo.');
       setContent(data.content);
+      setSaved(data.content);
       setPath(file);
       setSha(data.sha);
     } catch (error) {
@@ -115,7 +121,11 @@ export default function DevelopmentPage() {
       };
       if (!res.ok)
         throw new Error(data.error || 'No se pudo completar la acción.');
-      if (data.sha) setSha(data.sha);
+      if (data.sha) {
+        setSha(data.sha);
+        setSaved(content);
+      }
+      setRevision((n) => n + 1);
       setMessage(
         action === 'save'
           ? 'Archivo guardado en la rama segura.'
@@ -170,22 +180,76 @@ export default function DevelopmentPage() {
         <label>
           Rama
           <input
-            disabled={busy}
+            disabled={busy || dirty}
+            list="branch-list"
             value={branch}
             onChange={(e) => {
               setBranch(e.target.value);
               setSha('');
+              setPath('');
+              setContent('');
+              setSaved('');
             }}
             placeholder="codex/mi-cambio"
           />
         </label>
-        <button onClick={() => act('run-tests')} disabled={busy}>
+        <button
+          disabled={busy || dirty}
+          onClick={() => {
+            setBranch('codex/tic-' + crypto.randomUUID().slice(0, 8));
+            setContent('');
+            setSaved('');
+            setPath('');
+            setSha('');
+            setMessage(
+              'Nueva rama desde main. Se creará al guardar el primer archivo.',
+            );
+            void load('main');
+          }}
+        >
+          Nueva rama
+        </button>
+        <datalist id="branch-list">
+          {hub?.branches
+            .filter((b) => b.startsWith('codex/'))
+            .map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+        </datalist>
+        <button onClick={() => act('run-tests')} disabled={busy || dirty}>
           <Play /> Ejecutar pruebas
         </button>
-        <button onClick={() => act('pull-request')} disabled={busy}>
+        <button onClick={() => act('pull-request')} disabled={busy || dirty}>
           <Send /> Crear revisión
         </button>
       </section>
+      {dirty && (
+        <div className="dev-message">
+          Cambios sin guardar.{' '}
+          <button disabled={busy} onClick={() => setContent(saved)}>
+            Descartar edición
+          </button>
+        </div>
+      )}
+      <Releases
+        key={branch + ':' + revision}
+        branch={branch}
+        disabled={busy || dirty}
+        lock={setBusy}
+        select={(next) => {
+          setBranch(next);
+          setContent('');
+          setSaved('');
+          setPath('');
+          setSha('');
+          setMessage(
+            'Rama de recuperación preparada. Pulsa Crear revisión y revisa las diferencias.',
+          );
+          void load(next);
+        }}
+      />
       <section className="dev-workspace">
         <aside>
           <h2>{hub?.repository || 'Repositorio'}</h2>
@@ -213,7 +277,7 @@ export default function DevelopmentPage() {
             </div>
             <button
               onClick={() => act('save')}
-              disabled={busy || !path || !sha}
+              disabled={busy || !dirty || !path || !sha}
             >
               <Save /> Guardar en rama
             </button>
