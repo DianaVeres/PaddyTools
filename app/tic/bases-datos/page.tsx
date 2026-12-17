@@ -6,7 +6,9 @@ import {
   Braces,
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   Database,
+  X,
   Play,
   Table2,
 } from 'lucide-react';
@@ -49,6 +51,7 @@ export default function TicDatabasePage() {
   const [sql, setSql] = useState('SELECT * FROM stm_technical_sheets LIMIT 50');
   const [query, setQuery] = useState<QueryData>({});
   const [querying, setQuerying] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   useEffect(() => {
     void fetch(`/api/tic/database?database=${databaseKey}`, { cache: 'no-store' })
       .then(async (r) => (await r.json()) as Data)
@@ -115,7 +118,50 @@ export default function TicDatabasePage() {
         <button className={mode === 'sql' ? 'active' : ''} onClick={() => setMode('sql')}>
           <Braces /> Consola SQL
         </button>
+        <button className="db-help-button" onClick={() => setHelpOpen(true)}>
+          <CircleHelp /> Guía de uso
+        </button>
       </nav>
+      {helpOpen && (
+        <div className="db-help-backdrop" role="presentation" onMouseDown={() => setHelpOpen(false)}>
+          <section className="db-help" role="dialog" aria-modal="true" aria-labelledby="db-help-title" onMouseDown={(event) => event.stopPropagation()}>
+            <header>
+              <div>
+                <p>AYUDA PARA DESARROLLADORES</p>
+                <h2 id="db-help-title"><CircleHelp /> Guía de Base de datos</h2>
+              </div>
+              <button aria-label="Cerrar guía" onClick={() => setHelpOpen(false)}><X /></button>
+            </header>
+            <div className="db-help-content">
+              <article>
+                <span>1</span><div><h3>Elige la base</h3><p><b>gestion-unificada-db</b> contiene la gestión general de PaddyTools y la copia importada de STM. <b>paddy-packing-list-db</b> contiene PackingLists, pedidos y sus datos relacionados.</p></div>
+              </article>
+              <article>
+                <span>2</span><div><h3>Explorador visual</h3><p>Selecciona una tabla en la columna izquierda. Podrás recorrer sus registros, consultar el tipo de cada campo y alternar entre vista de tabla y JSON.</p></div>
+              </article>
+              <article>
+                <span>3</span><div><h3>Consola SQL</h3><p>Sirve para buscar, filtrar, ordenar, agrupar o relacionar tablas. Solo admite consultas de lectura <code>SELECT</code> y <code>WITH</code>, con un máximo de 500 filas.</p></div>
+              </article>
+              <div className="db-help-map">
+                <h3>¿Dónde está cada cosa?</h3>
+                <table><tbody>
+                  <tr><th>Fichas técnicas STM</th><td><code>stm_technical_sheets</code></td></tr>
+                  <tr><th>Colores STM</th><td><code>stm_technical_sheet_colors</code></td></tr>
+                  <tr><th>Secciones STM</th><td><code>stm_technical_sheet_sections</code></td></tr>
+                  <tr><th>PackingLists y pedidos</th><td>Selecciona <code>paddy-packing-list-db</code></td></tr>
+                  <tr><th>Resto de módulos PaddyTools</th><td>Selecciona <code>gestion-unificada-db</code></td></tr>
+                </tbody></table>
+              </div>
+              <div className="db-help-examples">
+                <h3>Ejemplos SQL</h3>
+                <button onClick={() => { setSql('SELECT * FROM stm_technical_sheets LIMIT 50'); setMode('sql'); setHelpOpen(false); }}><code>SELECT * FROM stm_technical_sheets LIMIT 50</code><small>Abrir ejemplo</small></button>
+                <button onClick={() => { setSql('SELECT COUNT(*) AS total FROM stm_technical_sheets'); setMode('sql'); setHelpOpen(false); }}><code>SELECT COUNT(*) AS total FROM stm_technical_sheets</code><small>Abrir ejemplo</small></button>
+              </div>
+              <div className="db-help-note"><b>Importante:</b> esta herramienta es de solo lectura. No permite crear, cambiar ni borrar datos.</div>
+            </div>
+          </section>
+        </div>
+      )}
       {mode === 'sql' ? (
         <section className="sql-console">
           <div className="sql-editor-head">

@@ -504,7 +504,30 @@
   cursor: pointer;
 }
 .db-modes button.active { background: #126057; border-color: #34a891; }
+.db-modes .db-help-button { margin-left: auto; border-color: #7c6bb3; color: #ddd6fe; }
 .db-modes svg, .sql-console button svg { width: 16px; }
+.db-help-backdrop { position: fixed; inset: 0; z-index: 50; background: #05070bcc; display: grid; place-items: center; padding: 20px; }
+.db-help { width: min(850px, 100%); max-height: 90vh; overflow: auto; background: #171b22; border: 1px solid #465164; border-radius: 15px; box-shadow: 0 25px 80px #000b; }
+.db-help > header { position: sticky; top: 0; z-index: 2; background: #171b22; display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid #2b3340; }
+.db-help > header p { margin: 0 0 5px; color: #a78bfa; font-size: 10px; letter-spacing: .14em; }
+.db-help > header h2 { margin: 0; display: flex; align-items: center; gap: 9px; font-size: 21px; }
+.db-help > header h2 svg { color: #a78bfa; }
+.db-help > header button { border: 0; background: #252c37; color: #dce5ef; border-radius: 8px; width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer; }
+.db-help > header button svg { width: 18px; }
+.db-help-content { padding: 24px; display: grid; gap: 18px; }
+.db-help-content article { display: grid; grid-template-columns: 35px 1fr; gap: 13px; }
+.db-help-content article > span { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #126057; color: #d1fae5; font-weight: 900; }
+.db-help-content h3 { margin: 0 0 7px; color: #eef4fa; font-size: 15px; }
+.db-help-content p { margin: 0; color: #a8b4c2; line-height: 1.55; font-size: 13px; }
+.db-help-content code { color: #86efca; font-family: Consolas, monospace; }
+.db-help-map, .db-help-examples { border: 1px solid #303947; border-radius: 10px; padding: 17px; }
+.db-help-map table { width: 100%; font-size: 12px; }
+.db-help-map th, .db-help-map td { border: 0; border-top: 1px solid #29313d; padding: 9px 5px; white-space: normal; }
+.db-help-map th { position: static; background: transparent; color: #bdc8d5; width: 42%; }
+.db-help-examples { display: grid; gap: 8px; }
+.db-help-examples button { display: flex; justify-content: space-between; gap: 12px; text-align: left; }
+.db-help-examples small { color: #a78bfa; white-space: nowrap; }
+.db-help-note { background: #30270f; border: 1px solid #66531c; color: #f7df91; padding: 13px 15px; border-radius: 9px; font-size: 12px; }
 .sql-console {
   background: #171b22;
   border: 1px solid #2b3340;
@@ -702,4 +725,7 @@
   .db-page {
     padding: 14px;
   }
+  .db-modes { flex-wrap: wrap; }
+  .db-modes .db-help-button { margin-left: 0; }
+  .db-help-content { padding: 17px; }
 }
