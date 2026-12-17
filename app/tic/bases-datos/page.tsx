@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  Play,
   Table2,
 } from 'lucide-react';
 import '../tic.css';
@@ -22,7 +23,17 @@ type Data = {
   pages?: number;
   total?: number;
   database?: string;
+  databaseKey?: string;
+  databases?: { key: string; label: string }[];
   source?: string;
+  error?: string;
+};
+type QueryData = {
+  rows?: Record<string, unknown>[];
+  columns?: string[];
+  count?: number;
+  truncated?: boolean;
+  durationMs?: number;
   error?: string;
 };
 
@@ -30,27 +41,49 @@ export default function TicDatabasePage() {
   const [meta, setMeta] = useState<Data>({});
   const [data, setData] = useState<Data>({});
   const [selected, setSelected] = useState('stm_technical_sheets');
+  const [databaseKey, setDatabaseKey] = useState('gestion');
   const [page, setPage] = useState(1);
   const [json, setJson] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState<'explorer' | 'sql'>('explorer');
+  const [sql, setSql] = useState('SELECT * FROM stm_technical_sheets LIMIT 50');
+  const [query, setQuery] = useState<QueryData>({});
+  const [querying, setQuerying] = useState(false);
   useEffect(() => {
-    void fetch('/api/tic/database')
+    void fetch(`/api/tic/database?database=${databaseKey}`, { cache: 'no-store' })
       .then(async (r) => (await r.json()) as Data)
-      .then(setMeta);
-  }, []);
+      .then((next) => {
+        setMeta(next);
+        const first = next.tables?.[0]?.name;
+        if (first) setSelected(first);
+      });
+  }, [databaseKey]);
   useEffect(() => {
     setLoading(true);
     void fetch(
-      `/api/tic/database?table=${encodeURIComponent(selected)}&page=${page}`,
+      `/api/tic/database?database=${databaseKey}&table=${encodeURIComponent(selected)}&page=${page}`,
       { cache: 'no-store' },
     )
       .then(async (r) => (await r.json()) as Data)
       .then(setData)
       .finally(() => setLoading(false));
-  }, [selected, page]);
+  }, [databaseKey, selected, page]);
   const choose = (name: string) => {
     setSelected(name);
     setPage(1);
+  };
+  const runQuery = async () => {
+    setQuerying(true);
+    try {
+      const response = await fetch('/api/tic/database', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql, database: databaseKey }),
+      });
+      setQuery((await response.json()) as QueryData);
+    } finally {
+      setQuerying(false);
+    }
   };
   return (
     <main className="db-page">
@@ -66,6 +99,59 @@ export default function TicDatabasePage() {
           {meta.database || 'gestion-unificada-db'} · {meta.source || 'D1'}
         </span>
       </header>
+      <div className="db-selector">
+        <label htmlFor="database">Base de datos</label>
+        <select id="database" value={databaseKey} onChange={(event) => { setDatabaseKey(event.target.value); setPage(1); setQuery({}); }}>
+          {(meta.databases || [
+            { key: 'gestion', label: 'gestion-unificada-db' },
+            { key: 'packing', label: 'paddy-packing-list-db' },
+          ]).map((database) => <option key={database.key} value={database.key}>{database.label}</option>)}
+        </select>
+      </div>
+      <nav className="db-modes">
+        <button className={mode === 'explorer' ? 'active' : ''} onClick={() => setMode('explorer')}>
+          <Table2 /> Explorador visual
+        </button>
+        <button className={mode === 'sql' ? 'active' : ''} onClick={() => setMode('sql')}>
+          <Braces /> Consola SQL
+        </button>
+      </nav>
+      {mode === 'sql' ? (
+        <section className="sql-console">
+          <div className="sql-editor-head">
+            <div>
+              <h2>Consulta SQL</h2>
+              <p>Solo lectura · SELECT / WITH · máximo 500 filas</p>
+            </div>
+            <button onClick={runQuery} disabled={querying || !sql.trim()}>
+              <Play /> {querying ? 'Ejecutando…' : 'Ejecutar'}
+            </button>
+          </div>
+          <textarea value={sql} onChange={(event) => setSql(event.target.value)} spellCheck={false} />
+          <div className="sql-examples">
+            {meta.tables?.map((table) => (
+              <button key={table.name} onClick={() => setSql(`SELECT * FROM ${table.name} LIMIT 50`)}>
+                {table.name}
+              </button>
+            ))}
+          </div>
+          {query.error ? <div className="db-error">{query.error}</div> : query.rows ? (
+            <>
+              <div className="sql-result-meta">
+                {query.count} filas · {query.durationMs} ms{query.truncated ? ' · resultado limitado a 500' : ''}
+              </div>
+              <div className="db-table-wrap">
+                <table>
+                  <thead><tr>{query.columns?.map((column) => <th key={column}>{column}</th>)}</tr></thead>
+                  <tbody>{query.rows.map((row, index) => (
+                    <tr key={index}>{query.columns?.map((column) => <td key={column}>{typeof row[column] === 'object' ? JSON.stringify(row[column]) : String(row[column] ?? '')}</td>)}</tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </>
+          ) : <div className="sql-empty">Escribe una consulta y pulsa Ejecutar.</div>}
+        </section>
+      ) : (
       <div className="db-layout">
         <aside>
           <h2>Tablas</h2>
@@ -151,6 +237,7 @@ export default function TicDatabasePage() {
           </div>
         </section>
       </div>
+      )}
     </main>
   );
 }
