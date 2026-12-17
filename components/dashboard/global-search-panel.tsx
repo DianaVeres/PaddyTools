@@ -43,10 +43,12 @@ export function GlobalSearchPanel({
 }) {
   const modules = dashboardModuleLinks(sessionUser);
   const showReservations = sessionUser?.permissions.includes('reservas');
+  const permissions = sessionUser?.permissions;
   const hasDesktopActions = modules.length > 0 || showReservations;
   return (
     <section className={hasDesktopActions ? 'search-band search-band-with-modules' : 'search-band'}>
       <div className="search-wrap">
+        {permissions?.includes('detalle') ? <>
         <p className="eyebrow">Consulta global</p>
         <h1>¿Qué necesitas localizar?</h1>
         <form onSubmit={onSubmit} className="search-box">
@@ -70,19 +72,20 @@ export function GlobalSearchPanel({
             {loading ? 'Buscando…' : 'Buscar'}
           </Button>
         </form>
+        </> : <h1>PaddyTools</h1>}
         <nav className="search-quick-actions" aria-label="Accesos de gestión">
-          <Button variant="outline" onClick={onOpenPackingList}>
+          {permissions?.includes('packing') && <Button variant="outline" onClick={onOpenPackingList}>
             <PackageCheck /> PackingList
-          </Button>
-          <Button variant="outline" onClick={onOpenPickups}>
+          </Button>}
+          {permissions?.includes('recogidas') && <Button variant="outline" onClick={onOpenPickups}>
             <Shirt /> Recogidas
-          </Button>
-          <Button variant="outline" onClick={onOpenShipping}>
+          </Button>}
+          {permissions?.includes('envios') && <Button variant="outline" onClick={onOpenShipping}>
             <Truck /> ¿Envío?
-          </Button>
-          <Button variant="outline" onClick={onOpenIncidents}>
+          </Button>}
+          {permissions?.includes('incidencias') && <Button variant="outline" onClick={onOpenIncidents}>
             <AlertTriangle /> Incidencias
-          </Button>
+          </Button>}
         </nav>
         {orderMatches.length > 0 && (
           <div className="order-search-results" aria-live="polite">

@@ -6,6 +6,52 @@ import {
   text,
 } from 'drizzle-orm/sqlite-core';
 
+export const manufacturingOrders = sqliteTable(
+  'manufacturing_orders',
+  {
+    id: text('id').primaryKey(),
+    orderNumber: text('order_number').notNull(),
+    article: text('article').notNull(),
+    garment: text('garment'),
+    customer: text('customer'),
+    payload: text('payload').notNull(),
+    imageData: text('image_data'),
+    mondayItemId: text('monday_item_id'),
+    createdBy: text('created_by'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    index('idx_manufacturing_orders_number').on(table.orderNumber),
+    index('idx_manufacturing_orders_created').on(table.createdAt),
+  ],
+);
+
+export const manufacturingGarments = sqliteTable(
+  'manufacturing_garments',
+  {
+    id: text('id').primaryKey(),
+    garment: text('garment').notNull(),
+    article: text('article').notNull().default(''),
+    description: text('description').notNull().default(''),
+    mainFabricRef: text('main_fabric_ref').notNull().default(''),
+    mainFabricMaker: text('main_fabric_maker').notNull().default(''),
+    coord1Ref: text('coord1_ref').notNull().default(''),
+    coord1Maker: text('coord1_maker').notNull().default(''),
+    coord2Ref: text('coord2_ref').notNull().default(''),
+    coord2Maker: text('coord2_maker').notNull().default(''),
+    observations: text('observations').notNull().default(''),
+    markingNotes: text('marking_notes').notNull().default(''),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    createdBy: text('created_by').notNull().default(''),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    index('idx_manufacturing_garments_name').on(table.garment),
+    index('idx_manufacturing_garments_article').on(table.article),
+  ],
+);
+
 // Drizzle describe las tablas con TypeScript. Después genera/ejecuta SQL para D1.
 
 export const records = sqliteTable(
@@ -76,14 +122,20 @@ export const orderReturns = sqliteTable(
     size: text('size').notNull(),
     receivedAt: integer('received_at', { mode: 'timestamp_ms' }).notNull(),
   },
-  (table) => [index('idx_order_returns_received').on(table.receivedAt, table.id)],
+  (table) => [
+    index('idx_order_returns_received').on(table.receivedAt, table.id),
+  ],
 );
 
 export const authUsers = sqliteTable('auth_users', {
   // El correo funciona como identificador único del usuario.
   email: text('email').primaryKey(),
   displayName: text('display_name').notNull(),
-  permissions: text('permissions').notNull().default('["detalle","packing","reservas","recogidas","envios","incidencias"]'),
+  permissions: text('permissions')
+    .notNull()
+    .default(
+      '["detalle","packing","reservas","recogidas","envios","incidencias"]',
+    ),
   // Aquí solo existe una firma criptográfica, nunca la contraseña original.
   passwordHash: text('password_hash'),
   active: integer('active', { mode: 'boolean' }).notNull().default(false),
@@ -400,7 +452,9 @@ export const stmTechnicalSheets = sqliteTable(
     familyCode: text('family_code').notNull().default(''),
     familyDescription: text('family_description').notNull().default(''),
     compositionCode: text('composition_code').notNull().default(''),
-    compositionDescription: text('composition_description').notNull().default(''),
+    compositionDescription: text('composition_description')
+      .notNull()
+      .default(''),
     garmentType: text('garment_type').notNull().default(''),
     collectionCode: text('collection_code').notNull().default(''),
     collectionDescription: text('collection_description').notNull().default(''),

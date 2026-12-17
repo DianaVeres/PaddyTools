@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { STORE_OPERATOR_PAGE, STORE_SESSION_EMAIL } from '@/lib/session-operator';
 import { isPublicApiRequest } from '@/lib/api-access';
-import { hasTechnicalOnlyAccess } from '@/lib/technical-sheet-access';
+import { hasTechnicalOnlyAccess, usesDashboardPermissions } from '@/lib/technical-sheet-access';
 import { isPermissionsAdmin, moduleForPath } from '@/lib/module-permissions';
 
 export async function proxy(request: NextRequest) {
@@ -31,10 +31,13 @@ export async function proxy(request: NextRequest) {
     if (!isApi) return NextResponse.redirect(new URL(user ? '/' : '/login?next=/fichas-tecnicas', request.url));
     if (user) return NextResponse.json({ error: 'No tienes acceso a Fichas técnicas.' }, { status: 403 });
   }
-  if (hasTechnicalOnlyAccess(user?.email)) {
+  if (hasTechnicalOnlyAccess(user?.email) && !usesDashboardPermissions(user?.email)) {
     if (isTechnicalApi || isTechnicalPage) return NextResponse.next();
+    if (user?.permissions.includes('fabricacion') && moduleForPath(pathname) === 'fabricacion')
+      return NextResponse.next();
     if (isApi) return NextResponse.json({ error: 'Tu cuenta solo tiene acceso a Fichas técnicas.' }, { status: 403 });
     if (user?.permissions.includes('fichas')) return NextResponse.redirect(new URL('/fichas-tecnicas', request.url));
+    if (user?.permissions.includes('fabricacion')) return NextResponse.redirect(new URL('/orden-fabricacion', request.url));
     return new NextResponse('Esta cuenta no tiene módulos habilitados.', { status: 403 });
   }
   if (isPublicApiRequest(pathname, request.method)) return NextResponse.next();
