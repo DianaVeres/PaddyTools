@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { barcodesForPreparationItem, findPreparationItemByBarcode, indexPreparationBarcodes, indexPreparationCatalog } from '../lib/order-preparation-catalog.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
@@ -186,7 +187,7 @@ assert.ok(
 );
 assert.ok(
   route.includes('orderPreparationCompletions') &&
-    route.includes('!completionsById.has(order.id)'),
+    route.includes('!completedIds.has(order.id)'),
   'los pedidos finalizados deben quedar fuera de pendientes',
 );
 assert.ok(
@@ -232,17 +233,28 @@ assert.ok(
   'la asociación de códigos debe estar en un módulo propio',
 );
 assert.ok(
-  catalog.includes('barcodeMatchesPreparationItem'),
-  'la lectura debe comparar equivalencias de códigos de barras',
-);
-assert.ok(
   catalog.includes('exactColorRows'),
   'debe priorizar el color exacto antes de aceptar equivalencias',
 );
 assert.ok(
-  page.includes('barcodeMatchesPreparationItem'),
+  page.includes('findPreparationItemByBarcode'),
   'la pantalla debe aplicar las equivalencias del catálogo',
 );
+
+const firstLine = { id: 1, barcodes: ['12345678'] };
+const otherLine = { id: 2, barcodes: ['123456789'] };
+const barcodeIndex = indexPreparationBarcodes([firstLine, otherLine]);
+assert.equal(findPreparationItemByBarcode(barcodeIndex, ']C1 000123456789'), firstLine);
+assert.equal(findPreparationItemByBarcode(barcodeIndex, 'DESCONOCIDO'), undefined);
+
+const catalogIndex = indexPreparationCatalog([
+  { code: 'A8', sourceCode: 'ORIGINAL8', article: '9508', color: 'MARINO', colorDescription: 'Azul marino', size: 'T.8' },
+  { code: 'A10', sourceCode: '', article: '9508', color: 'MARINO', colorDescription: 'Azul marino', size: '10' },
+  { code: 'B8', sourceCode: '', article: '9508', color: 'AZUL', colorDescription: 'Azul claro', size: '8' },
+  { code: 'C8', sourceCode: '', article: '19508', color: 'MARINO', colorDescription: 'Azul marino', size: '8' },
+]);
+assert.deepEqual(barcodesForPreparationItem({ sku: '3/9508/MARINO/8', size: '8' }, catalogIndex), ['A8', 'ORIGINAL8']);
+assert.deepEqual(barcodesForPreparationItem({ sku: '3/9508/MARINO/10', size: '10' }, catalogIndex), ['A10']);
 assert.ok(
   woo.includes('acceptedPaymentStatusSlug'),
   'debe localizar el estado Pago aceptado',

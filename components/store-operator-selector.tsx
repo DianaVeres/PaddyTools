@@ -10,18 +10,24 @@ export function StoreOperatorSelector({ required = false }: { required?: boolean
   const [selected, setSelected] = useState('');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
     if (pathname === '/login' || (pathname === STORE_OPERATOR_PAGE && !required)) return;
     const controller = new AbortController();
+    setLoadFailed(false);
+    setNotice('');
     async function load() {
       const options = { cache: 'no-store' as const, signal: controller.signal };
-      const session = await fetch('/api/auth/session', options);
-      if (!session.ok) return;
-      const { user } = await session.json() as { user: { email: string; operator?: SessionOperator } };
-      if (user.email !== STORE_SESSION_EMAIL || controller.signal.aborted) return;
-      setSelected(user.operator?.email ?? '');
-      setOperators([]);
+      if (!required) {
+        const session = await fetch('/api/auth/session', options);
+        if (!session.ok) return;
+        const { user } = await session.json() as { user: { email: string; operator?: SessionOperator } };
+        if (user.email !== STORE_SESSION_EMAIL || controller.signal.aborted) return;
+        setSelected(user.operator?.email ?? '');
+        setOperators((current) => current ?? []);
+      }
       const response = await fetch('/api/auth/operator', options);
       if (!response.ok) throw new Error('No se pudo cargar el personal de Tienda.');
       const data = await response.json() as { operators: SessionOperator[]; operator: SessionOperator | null };
@@ -30,10 +36,12 @@ export function StoreOperatorSelector({ required = false }: { required?: boolean
       setSelected(data.operator?.email ?? '');
     }
     void load().catch(() => {
-      if (!controller.signal.aborted) setNotice('No se pudo cargar el personal de Tienda.');
+      if (controller.signal.aborted) return;
+      setLoadFailed(true);
+      setNotice('No se pudo cargar el personal de Tienda.');
     });
     return () => controller.abort();
-  }, [pathname, required]);
+  }, [loadAttempt, pathname, required]);
 
   async function choose(email: string) {
     if (saving) return;
@@ -82,8 +90,9 @@ export function StoreOperatorSelector({ required = false }: { required?: boolean
         {operators?.map((operator) => <option key={operator.email} value={operator.email}>{operator.displayName}</option>)}
       </select>
     </label>
-    {notice && <span role="status">{notice}</span>}
+    {(notice || (required && operators === null)) && <span role="status">{notice || 'Cargando personal de Tienda…'}</span>}
+    {loadFailed && <button type="button" disabled={saving} className="w-fit underline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Volver a cargar</button>}
     {required && <button type="button" disabled={saving} className="w-fit underline" onClick={() => void logout()}>Cerrar sesión</button>}
-    {!notice && required && operators?.length === 0 && <p>Si tu nombre no aparece, Administración puede añadirlo en Permisos → Personal de Tienda.</p>}
+    {!notice && required && operators?.length === 0 && <p>Si tu nombre no aparece, Administración puede añadirlo en TIC → Personal de Tienda.</p>}
   </div>;
 }

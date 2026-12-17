@@ -13,6 +13,7 @@ const kinds = { pedido: 'Pedido', reserva: 'Reserva', incidencia: 'Incidencia' }
 const statuses: Record<string, string> = {
   'dispatch-prepared': 'Preparado', 'dispatch-sent': 'Enviado',
   'dispatch-store': 'Disponible en tienda', 'dispatch-collected': 'Recogido en tienda',
+  'dispatch-undone': 'Preparación deshecha',
   'school-ready': 'Pedido preparado', 'store-ready': 'Disponible en tienda',
   'sent': 'Enviado', 'total-reservation': 'Reserva Total', 'manual-review': 'Revisión manual',
   'manual-home-delivery': 'Pendiente de envío', 'manual-home-reservation': 'Envío con reserva pendiente',

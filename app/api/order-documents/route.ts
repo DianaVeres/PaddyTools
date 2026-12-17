@@ -4,6 +4,68 @@ import { getSessionUser } from '@/lib/auth';
 import { wooFetch, wooIsConfigured, wooRoot } from '@/lib/woocommerce';
 
 const allowedTypes = new Set(['invoice', 'packing-slip', 'return-slip']);
+const pdfSignature = new TextEncoder().encode('%PDF-');
+
+async function validatedPdfStream(response: Response) {
+  if (!response.ok || !response.body) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  const reader = response.body.getReader();
+  const initialChunks: Uint8Array[] = [];
+  let checked = 0;
+  try {
+    while (checked < pdfSignature.length) {
+      const { done, value } = await reader.read();
+      if (done) {
+        reader.releaseLock();
+        return null;
+      }
+      const count = Math.min(value.length, pdfSignature.length - checked);
+      for (let index = 0; index < count; index++) {
+        if (value[index] !== pdfSignature[checked + index]) {
+          await reader.cancel().catch(() => undefined);
+          reader.releaseLock();
+          return null;
+        }
+      }
+      checked += count;
+      if (value.length) initialChunks.push(value);
+    }
+  } catch (error) {
+    reader.releaseLock();
+    throw error;
+  }
+
+  let cancelled = false;
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of initialChunks) controller.enqueue(chunk);
+      initialChunks.length = 0;
+    },
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (cancelled) return;
+        if (done) {
+          reader.releaseLock();
+          controller.close();
+        } else {
+          controller.enqueue(value);
+        }
+      } catch (error) {
+        if (cancelled) return;
+        reader.releaseLock();
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      cancelled = true;
+      try { await reader.cancel(reason); }
+      finally { reader.releaseLock(); }
+    },
+  });
+}
 
 export async function GET(request: NextRequest) {
   const sessionUser = await getSessionUser(request);
@@ -79,12 +141,8 @@ export async function GET(request: NextRequest) {
       documentUrl,
       { redirect: isReturnSlip ? 'manual' : 'follow', cache: 'no-store', headers: { accept: 'application/pdf' } },
     );
-    const pdf = new Uint8Array(await documentResponse.arrayBuffer());
-    if (
-      !documentResponse.ok ||
-      pdf.length < 5 ||
-      String.fromCharCode(...pdf.slice(0, 5)) !== '%PDF-'
-    )
+    const pdf = await validatedPdfStream(documentResponse);
+    if (!pdf)
       return NextResponse.json(
         {
           error:
@@ -94,7 +152,7 @@ export async function GET(request: NextRequest) {
         { status: 502 },
       );
 
-    return new Response(Uint8Array.from(pdf).buffer, {
+    return new Response(pdf, {
       headers: {
         'content-type': 'application/pdf',
         'content-disposition': `${isReturnSlip ? 'inline' : 'attachment'}; filename="${type === 'invoice' ? 'factura' : 'albaran-devolucion'}-${orderNumber}.pdf"`,

@@ -261,6 +261,14 @@ export const kpiWorkLogs = sqliteTable(
   ],
 );
 
+export const kpiMaintenanceTimers = sqliteTable('kpi_maintenance_timers', {
+  workerEmail: text('worker_email').primaryKey().notNull(),
+  id: text('id').notNull(),
+  startedAt: integer('started_at').notNull(),
+  workDate: text('work_date').notNull(),
+  startedClock: text('started_clock').notNull(),
+});
+
 export const qualityErrors = sqliteTable(
   'quality_errors',
   {

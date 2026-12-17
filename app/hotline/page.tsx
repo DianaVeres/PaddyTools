@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BarChart3,
@@ -95,10 +95,47 @@ async function readJson<T>(response: Response): Promise<T> {
   }
 }
 
+function useHotlineCollection<T>(resource: 'cases' | 'templates', active: boolean) {
+  const [items, setItems] = useState<T[]>([]);
+  const [revision, setRevision] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const loadedRevision = useRef(-1);
+
+  useEffect(() => {
+    if (!active || loadedRevision.current === revision) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    void (async () => {
+      try {
+        const response = await fetch(`/api/hotline/${resource}`, { signal: controller.signal });
+        const data = await readJson<Partial<Record<typeof resource, T[]>> & { error?: string }>(response);
+        if (!response.ok) throw new Error(data.error);
+        if (controller.signal.aborted) return;
+        loadedRevision.current = revision;
+        setItems(data[resource] || []);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setError(error instanceof Error && error.message ? error.message :
+            resource === 'cases' ? 'No se pudo cargar el registro.' : 'No se pudieron cargar las plantillas.');
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [active, resource, revision]);
+
+  return { items, loading, error, refresh: () => setRevision((value) => value + 1) };
+}
+
 export default function HotlinePage() {
   const [tab, setTab] = useState('assistant');
-  const [cases, setCases] = useState<HotlineCase[]>([]);
-  const [templates, setTemplates] = useState<HotlineTemplate[]>([]);
+  const caseCollection = useHotlineCollection<HotlineCase>('cases', tab === 'registry' || tab === 'analysis');
+  const templateCollection = useHotlineCollection<HotlineTemplate>('templates', tab === 'templates');
+  const cases = caseCollection.items;
+  const templates = templateCollection.items;
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [incoming, setIncoming] = useState('');
@@ -126,30 +163,7 @@ export default function HotlinePage() {
     respuesta: '',
   });
 
-  async function refresh() {
-    const [caseResponse, templateResponse] = await Promise.all([
-      fetch('/api/hotline/cases'),
-      fetch('/api/hotline/templates'),
-    ]);
-    const caseData = await readJson<{ cases?: HotlineCase[]; error?: string }>(
-      caseResponse,
-    );
-    const templateData = await readJson<{
-      templates?: HotlineTemplate[];
-      error?: string;
-    }>(templateResponse);
-    if (!caseResponse.ok) throw new Error(caseData.error || 'No se pudo cargar el registro.');
-    if (!templateResponse.ok) {
-      throw new Error(templateData.error || 'No se pudieron cargar las plantillas.');
-    }
-    setCases(caseData.cases || []);
-    setTemplates(templateData.templates || []);
-  }
-
   useEffect(() => {
-    refresh().catch((error) =>
-      setNotice(error instanceof Error ? error.message : 'No se pudo cargar Hotline.'),
-    );
     setTimerStartedIso(readAutomaticWork(HOTLINE_TIMER_KEY)?.startedIso || '');
   }, []);
 
@@ -256,7 +270,7 @@ export default function HotlinePage() {
         timingWarning = ' No se pudo registrar automáticamente el tiempo.';
       }
       setTimerStartedIso('');
-      await refresh();
+      caseCollection.refresh();
       setIncoming('');
       setTranslatedIncoming('');
       setReply('');
@@ -288,7 +302,7 @@ export default function HotlinePage() {
       });
       const data = await readJson<{ error?: string }>(response);
       if (!response.ok) throw new Error(data.error || 'No se pudo guardar la plantilla.');
-      await refresh();
+      templateCollection.refresh();
       setTemplateDraft({ titulo: '', categoria: 'General', ejemplo: '', respuesta: '' });
       setShowTemplateForm(false);
       setNotice('Plantilla añadida correctamente.');
@@ -318,34 +332,39 @@ export default function HotlinePage() {
     setNotice('');
   }
 
-  const filteredCases = useMemo(
-    () =>
-      cases.filter(
-        (item) =>
-          (filter === 'Todos' || item.estado === filter) &&
-          `${item.email} ${item.asunto} ${item.consulta} ${item.respuesta} ${item.procedimiento}`
-            .toLowerCase()
-            .includes(query.toLowerCase()),
-      ),
-    [cases, filter, query],
-  );
-  const filteredTemplates = useMemo(
-    () =>
-      templates.filter((item) =>
-        `${item.titulo} ${item.categoria} ${item.ejemplo} ${item.respuesta}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      ),
-    [templates, query],
-  );
-  const latestCases = useMemo(() => {
+  const caseSearch = useMemo(() => cases.map((item) => ({
+    item,
+    text: `${item.email} ${item.asunto} ${item.consulta} ${item.respuesta} ${item.procedimiento}`.toLowerCase(),
+    reference: hotlineOrderReference(`${item.asunto} ${item.consulta}`),
+  })), [cases]);
+  const templateSearch = useMemo(() => templates.map((item) => ({
+    item,
+    text: `${item.titulo} ${item.categoria} ${item.ejemplo} ${item.respuesta}`.toLowerCase(),
+  })), [templates]);
+  const search = query.toLowerCase();
+  const filteredCases = useMemo(() => caseSearch.filter(({ item, text }) =>
+    (filter === 'Todos' || item.estado === filter) && text.includes(search),
+  ), [caseSearch, filter, search]);
+  const filteredTemplates = useMemo(() => templateSearch.filter(({ text }) => text.includes(search)), [templateSearch, search]);
+  const metrics = useMemo(() => {
     const grouped = new Map<string, HotlineCase>();
     for (const item of [...cases].reverse()) {
       grouped.set(item.email ? `${item.email}|${item.asunto}` : item.fecha, item);
     }
-    return [...grouped.values()];
+    const statusCounts = new Map<string, number>();
+    for (const { estado } of grouped.values()) statusCounts.set(estado, (statusCounts.get(estado) || 0) + 1);
+    const templateCounts = new Map<string, number>();
+    for (const item of cases) {
+      const key = item.procedimiento || 'Sin identificar';
+      templateCounts.set(key, (templateCounts.get(key) || 0) + 1);
+    }
+    return {
+      total: grouped.size,
+      resolved: statusCounts.get('Resuelto') || 0,
+      statuses: STATUSES.map((status): [string, number] => [status, statusCounts.get(status) || 0]),
+      templates: [...templateCounts].sort((a, b) => b[1] - a[1]).slice(0, 8),
+    };
   }, [cases]);
-  const resolved = latestCases.filter((item) => item.estado === 'Resuelto').length;
 
   return (
     <main className={styles.hotline}>
@@ -437,7 +456,8 @@ export default function HotlinePage() {
                 <SearchBox value={query} onChange={setQuery} />
                 <select className={styles.compact} value={filter} onChange={(e) => setFilter(e.target.value)}><option>Todos</option>{STATUSES.map((item) => <option key={item}>{item}</option>)}</select>
               </SectionHead>
-              <div className={styles.tableWrap}><table><thead><tr><th>Fecha</th><th>Email</th><th>Asunto</th><th>Estado</th><th>Plantilla</th><th>Pedido</th></tr></thead><tbody>{filteredCases.map((item, index) => { const reference = hotlineOrderReference(`${item.asunto} ${item.consulta}`); return <tr key={item.id || `${item.fecha}-${index}`}><td>{formatDate(item.fecha)}</td><td>{item.email || '—'}</td><td><strong>{item.asunto || 'Sin asunto'}</strong><small>{item.consulta}</small></td><td><span className={styles.status}>{item.estado}</span></td><td>{item.procedimiento || '—'}</td><td>{reference ? <button className={styles.tableAction} onClick={() => setViewingOrder(reference)}><FileSearch /> Ver ficha</button> : '—'}</td></tr>; })}</tbody></table></div>
+              <CollectionStatus {...caseCollection} loadingLabel="Cargando contactos…" />
+              <div className={styles.tableWrap}><table><thead><tr><th>Fecha</th><th>Email</th><th>Asunto</th><th>Estado</th><th>Plantilla</th><th>Pedido</th></tr></thead><tbody>{filteredCases.map(({ item, reference }, index) => <tr key={item.id || `${item.fecha}-${index}`}><td>{formatDate(item.fecha)}</td><td>{item.email || '—'}</td><td><strong>{item.asunto || 'Sin asunto'}</strong><small>{item.consulta}</small></td><td><span className={styles.status}>{item.estado}</span></td><td>{item.procedimiento || '—'}</td><td>{reference ? <button className={styles.tableAction} onClick={() => setViewingOrder(reference)}><FileSearch /> Ver ficha</button> : '—'}</td></tr>)}</tbody></table></div>
               <p className={styles.count}>{filteredCases.length} contactos</p>
             </section>
           </TabsContent>
@@ -450,15 +470,17 @@ export default function HotlinePage() {
               </SectionHead>
               {showTemplateForm && <div className={styles.templateForm}><div className={styles.formGrid}><Field label="Título"><input value={templateDraft.titulo} onChange={(e) => setTemplateDraft({ ...templateDraft, titulo: e.target.value })} /></Field><Field label="Categoría"><input value={templateDraft.categoria} onChange={(e) => setTemplateDraft({ ...templateDraft, categoria: e.target.value })} /></Field></div><Field label="Ejemplo de consulta"><textarea value={templateDraft.ejemplo} onChange={(e) => setTemplateDraft({ ...templateDraft, ejemplo: e.target.value })} /></Field><Field label="Respuesta"><textarea className={styles.largeText} value={templateDraft.respuesta} onChange={(e) => setTemplateDraft({ ...templateDraft, respuesta: e.target.value })} /></Field><button className={styles.primary} onClick={saveTemplate} disabled={busy}><Save /> Guardar plantilla</button></div>}
               {notice && <p className={styles.notice}><Check /> {notice}</p>}
-              <div className={styles.templateGrid}>{filteredTemplates.map((item) => <article className={styles.template} key={item.id || item.titulo}><div><span>{item.categoria}</span><h3>{item.titulo}</h3><p>{item.ejemplo}</p></div><details><summary>Ver respuesta completa</summary><pre>{item.respuesta}</pre><button className={styles.secondary} onClick={() => navigator.clipboard.writeText(item.respuesta)}><Clipboard /> Copiar</button></details></article>)}</div>
+              <CollectionStatus {...templateCollection} loadingLabel="Cargando plantillas…" />
+              <div className={styles.templateGrid}>{filteredTemplates.map(({ item }) => <article className={styles.template} key={item.id || item.titulo}><div><span>{item.categoria}</span><h3>{item.titulo}</h3><p>{item.ejemplo}</p></div><details><summary>Ver respuesta completa</summary><pre>{item.respuesta}</pre><button className={styles.secondary} onClick={() => navigator.clipboard.writeText(item.respuesta)}><Clipboard /> Copiar</button></details></article>)}</div>
             </section>
           </TabsContent>
 
           <TabsContent value="analysis">
             <section className={styles.panel}>
               <div><p className={styles.eyebrow}>Resumen</p><h2>Análisis general</h2></div>
-              <div className={styles.metrics}><Metric label="Contactos guardados" value={cases.length} /><Metric label="Casos medidos" value={latestCases.length} /><Metric label="Casos resueltos" value={resolved} /><Metric label="Tasa de resolución" value={`${latestCases.length ? Math.round((resolved * 100) / latestCases.length) : 0}%`} /></div>
-              <div className={styles.breakdowns}><Breakdown title="Casos por estado" values={STATUSES.map((item) => [item, latestCases.filter((entry) => entry.estado === item).length])} /><Breakdown title="Plantillas más utilizadas" values={Object.entries(cases.reduce<Record<string, number>>((result, item) => { const key = item.procedimiento || 'Sin identificar'; result[key] = (result[key] || 0) + 1; return result; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8)} /></div>
+              <CollectionStatus {...caseCollection} loadingLabel="Cargando contactos…" />
+              <div className={styles.metrics}><Metric label="Contactos guardados" value={cases.length} /><Metric label="Casos medidos" value={metrics.total} /><Metric label="Casos resueltos" value={metrics.resolved} /><Metric label="Tasa de resolución" value={`${metrics.total ? Math.round((metrics.resolved * 100) / metrics.total) : 0}%`} /></div>
+              <div className={styles.breakdowns}><Breakdown title="Casos por estado" values={metrics.statuses} /><Breakdown title="Plantillas más utilizadas" values={metrics.templates} /></div>
             </section>
           </TabsContent>
         </Tabs>
@@ -476,6 +498,20 @@ export default function HotlinePage() {
       )}
     </main>
   );
+}
+
+function CollectionStatus({ loading, loadingLabel, error, refresh }: {
+  loading: boolean;
+  loadingLabel: string;
+  error: string;
+  refresh: () => void;
+}) {
+  if (loading) return <p role="status">{loadingLabel}</p>;
+  if (!error) return null;
+  return <div className={styles.actions}>
+    <p role="alert">{error}</p>
+    <button type="button" className={styles.secondary} onClick={refresh}>Reintentar</button>
+  </div>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className={styles.field}><span>{label}</span>{children}</label>; }

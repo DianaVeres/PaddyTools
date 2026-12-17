@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PreparationNavigation, registerCatalogPreparationScan, PreparationProduct, PreparationScanner, PreparationScanAlert } from '@/components/order-preparation/preparation-products';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
 import { Button } from '@/components/ui/button';
@@ -67,13 +67,20 @@ export default function PrepareIncidentsPage() {
   }, [selected]);
 
   const hasPlannedShipment = Boolean(selected?.shipmentItems?.length);
-  const orderItems = incidentPreparationItems(selected?.products ?? []);
+  const orderItems = useMemo(() => incidentPreparationItems(selected?.products ?? []), [selected]);
   const allChecked = items.length > 0 && items.every((item) => counts[item.id] === item.quantity && item.quantity >= 1 && item.quantity <= 1000);
   const query = foldSearchText(filter);
-  const matches = rows.filter((row) => !query || [
-    row.orderNumber, row.customerName, row.shipmentSchool || row.school, row.incidentText,
-    ...incidentPreparationItems(row.products).flatMap((item) => [item.code, item.name]),
-  ].some((value) => foldSearchText(value).includes(query)));
+  const searchRows = useMemo(() => rows.map((row) => ({
+    row,
+    fields: [
+      row.orderNumber, row.customerName, row.shipmentSchool || row.school, row.incidentText,
+      ...incidentPreparationItems(row.products).flatMap((item) => [item.code, item.name]),
+    ].map(foldSearchText),
+  })), [rows]);
+  const matches = useMemo(() => query
+    ? searchRows.filter(({ fields }) => fields.some((value) => value.includes(query))).map(({ row }) => row)
+    : rows,
+  [query, rows, searchRows]);
 
   function open(row: IncidentRecord) {
     const context = 'Incidencia ' + row.orderNumber;

@@ -1,6 +1,7 @@
 'use client';
 
-import { ChangeEvent, useEffect, useMemo, useState } from 'react';
+import { isManufacturingOrderNumber, manufacturingCaptureFilename } from '@/lib/manufacturing-order-number';
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -56,9 +57,7 @@ type Saved = {
   article: string;
   garment: string;
   customer: string;
-  imageData?: string;
   createdAt: string;
-  data: Data;
 };
 const empty = (): Data => ({
   orderNumber: '',
@@ -262,7 +261,7 @@ export default function ManufacturingOrderPage() {
   };
   const load = async () => {
     const [r, mondayResponse, schoolsResponse] = await Promise.all([
-      fetch('/api/manufacturing-orders'),
+      fetch('/api/manufacturing-orders?summary=1', { cache: 'no-store' }),
       fetch('/api/manufacturing-orders?options=1', { cache: 'no-store' }),
       fetch('/api/schools', { cache: 'no-store' }),
     ]);
@@ -313,42 +312,85 @@ export default function ManufacturingOrderPage() {
   useEffect(() => {
     void load();
   }, []);
-  const submit = async () => {
+  const [downloading, setDownloading] = useState('');
+  const [archiveNotice, setArchiveNotice] = useState('');
+  const saving = useRef(false);
+  const pendingOrder = useRef<{ id: string; number?: string } | null>(null);
+  async function submit() {
+    if (saving.current) return;
+    if (!data.article.trim()) {
+      setMessage('El artículo es obligatorio.');
+      return;
+    }
+    saving.current = true;
     setBusy(true);
     setMessage('');
     try {
-      const imageData = makeImage(data);
-      const r = await fetch('/api/manufacturing-orders', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ data, imageData }),
-      });
-      const j = (await r.json()) as {
-        error?: string;
-        id?: string;
-        mondayError?: string;
-      };
-      if (!r.ok) throw new Error(j.error || 'No se pudo guardar.');
-      setMessage(
-        j.mondayError
-          ? `Orden guardada en el registro (${j.id}). Monday: ${j.mondayError}`
-          : `Orden guardada y sincronizada con Monday (${j.id}).`,
-      );
-      setData(empty());
-      await load();
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'No se pudo guardar.');
+      const request = pendingOrder.current ??= { id: crypto.randomUUID() };
+      let orderNumber = request.number;
+      if (!orderNumber) {
+        const next = await fetch('/api/manufacturing-orders?nextNumber=1', { cache: 'no-store' });
+        const suggestion = await next.json() as { orderNumber?: string; error?: string };
+        if (!next.ok || !isManufacturingOrderNumber(suggestion.orderNumber))
+          throw new Error(suggestion.error || 'No se pudo obtener el número de orden.');
+        orderNumber = suggestion.orderNumber;
+      }
+      for (let attempt = 0; attempt < 5; attempt++) {
+        request.number = orderNumber;
+        const order = { ...data, orderNumber };
+        const response = await fetch('/api/manufacturing-orders', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ data: order, imageData: makeImage(order), requestId: request.id }),
+        });
+        const result = await response.json() as {
+          error?: string; orderNumber?: string; mondayItemId?: string; mondayError?: string; alreadySaved?: boolean;
+        };
+        if (response.status === 409 && isManufacturingOrderNumber(result.orderNumber) && result.orderNumber !== orderNumber) {
+          orderNumber = result.orderNumber;
+          continue;
+        }
+        if (!response.ok || !isManufacturingOrderNumber(result.orderNumber))
+          throw new Error(result.error || 'No se pudo guardar.');
+
+        const message = result.mondayError
+          ? `Orden ${result.orderNumber} guardada en el registro. Monday: ${result.mondayError}`
+          : result.alreadySaved && !result.mondayItemId
+            ? `La orden ${result.orderNumber} ya estaba guardada. Sincronización con Monday pendiente de confirmar.`
+            : `Orden ${result.orderNumber} guardada y sincronizada con Monday.`;
+        setMessage(message);
+        pendingOrder.current = null;
+        setData(empty());
+        await load();
+        return;
+      }
+      throw new Error('Se están creando varias órdenes a la vez. Pulsa Guardar y enviar de nuevo.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo guardar.');
     } finally {
+      saving.current = false;
       setBusy(false);
     }
-  };
-  const download = (row?: Saved) => {
-    const source = row?.data || data;
-    const a = document.createElement('a');
-    a.href = row?.imageData || makeImage(source);
-    a.download = `OF-${source.orderNumber || 'borrador'}.png`;
-    a.click();
-  };
+  }
+  function downloadCapture(source: Data, imageData?: string | null) {
+    const link = document.createElement('a');
+    link.href = imageData || makeImage(source);
+    link.download = manufacturingCaptureFilename(source.orderNumber);
+    link.click();
+  }
+
+  async function downloadSavedOrder(id: string) {
+    setDownloading(id);
+    setArchiveNotice('');
+    try {
+      const response = await fetch(`/api/manufacturing-orders?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
+      if (response.status === 401) { location.assign('/login'); return; }
+      const result = await response.json() as { order?: { data: Data; imageData: string | null }; error?: string };
+      if (!response.ok || !result.order) throw new Error(result.error || 'No se pudo abrir la orden.');
+      downloadCapture(result.order.data, result.order.imageData);
+    } catch (error) {
+      setArchiveNotice(error instanceof Error ? error.message : 'No se pudo descargar la captura.');
+    } finally { setDownloading(''); }
+  }
   return (
     <main className="of-page">
       <header className="of-top">
@@ -402,10 +444,11 @@ export default function ManufacturingOrderPage() {
             </button>
           </div>
           <div className="of-list">
+            {archiveNotice && <p role="alert">{archiveNotice}</p>}
             {saved.map((row) => (
               <article key={row.id}>
                 <div>
-                  <span>OF {row.orderNumber}</span>
+                  <span>{row.orderNumber}</span>
                   <b>
                     {row.article} · {row.garment}
                   </b>
@@ -414,7 +457,7 @@ export default function ManufacturingOrderPage() {
                     {new Date(row.createdAt).toLocaleString('es-ES')}
                   </small>
                 </div>
-                <button onClick={() => download(row)}>
+                <button disabled={!!downloading} onClick={() => void downloadSavedOrder(row.id)}>
                   <ImageDown /> Captura
                 </button>
               </article>
@@ -442,7 +485,7 @@ export default function ManufacturingOrderPage() {
               >
                 <Database /> Maestro
               </button>
-              <button className="secondary" onClick={() => download()}>
+              <button className="secondary" onClick={() => downloadCapture(data)}>
                 <ImageDown /> Vista PNG
               </button>
               <button onClick={submit} disabled={busy}>

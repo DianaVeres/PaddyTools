@@ -13,7 +13,8 @@ for (const fragment of [
   'searchDigits',
   'customers?search=',
   'orders?customer=',
-  'Array.from({ length: 10 }',
+  'const recentPageLimit = 10',
+  "headers.get('x-wp-totalpages')",
   'phone.includes(phoneQuery)',
   'textWords.every',
 ]) {

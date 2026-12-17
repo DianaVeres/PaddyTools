@@ -3,7 +3,7 @@
 import { STORE_OPERATOR_PAGE } from '@/lib/session-operator';
 import { hasTechnicalOnlyAccess } from '@/lib/technical-sheet-access';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   KPI_ACTIVITIES,
@@ -12,7 +12,8 @@ import {
   type KpiActivity,
 } from '@/lib/kpi-work-log';
 import { canManageMaintenance } from '@/lib/permissions';
-import { loadInitialStatusOrderCount, saveKpiWorkLog } from '@/lib/kpi-client';
+import { loadInitialStatusOrderCount, loadMaintenanceTimer, saveKpiWorkLog, saveMaintenanceTimer } from '@/lib/kpi-client';
+import type { MaintenanceTimer } from '@/lib/kpi-maintenance-timer';
 import {
   AUTOMATIC_WORK_MESSAGE,
   beginAutomaticWork,
@@ -29,6 +30,7 @@ type ActiveTimer = {
   volumeCutoff?: string;
 };
 const storageKey = 'paddytools-kpi-active-timer';
+const emptyCounts = { orders: 0, products: 0, packingLists: 0, notes: '' };
 const clock = (date: Date) =>
   date.toLocaleTimeString('es-ES', {
     hour: '2-digit',
@@ -51,20 +53,39 @@ export function KpiTimer() {
   const [available, setAvailable] = useState(false);
   const [maintenanceAllowed, setMaintenanceAllowed] = useState(false);
   const [activity, setActivity] = useState<KpiActivity>('preparacion');
-  const [active, setActive] = useState<ActiveTimer | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [localActive, setLocalActive] = useState<ActiveTimer | null>(null);
+  const [maintenanceTimer, setMaintenanceTimer] = useState<MaintenanceTimer | null>(null);
+  const maintenanceRevision = useRef(0);
+  const previousMaintenanceId = useRef<string | undefined>(undefined);
+  const active = localActive ?? maintenanceTimer;
+  const [now, setNow] = useState(Date.now);
   const [completing, setCompleting] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [counts, setCounts] = useState({
-    orders: 0,
-    products: 0,
-    packingLists: 0,
-    notes: '',
-  });
+  const [counts, setCounts] = useState(emptyCounts);
   const [error, setError] = useState('');
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const activateLocalTimer = useCallback((timer: ActiveTimer) => {
+    setLocalActive(timer);
+    if (timer.activity !== 'estado_inicial') return;
+    setCounts((current) => ({
+      ...current,
+      orders: typeof timer.initialOrders === 'number' ? timer.initialOrders : current.orders,
+      notes: timer.volumeCutoff ? `Pedidos en Pago Aceptado hasta ${timer.volumeCutoff}.` : current.notes,
+    }));
+  }, []);
+  const applyMaintenanceTimer = useCallback((timer: MaintenanceTimer | null, keepLocalForm = false) => {
+    const previous = previousMaintenanceId.current;
+    if (previous === timer?.id) return;
+    previousMaintenanceId.current = timer?.id;
+    setMaintenanceTimer(timer);
+    if (!keepLocalForm) {
+      setCompleting(false);
+      setCounts(emptyCounts);
+      setNow(Date.now());
+    }
+    if (previous) window.dispatchEvent(new CustomEvent('paddytools:kpi-saved'));
+  }, []);
   useEffect(() => {
-    setHeaderSlot(document.getElementById('kpi-timer-slot'));
     if (['/login', STORE_OPERATOR_PAGE].includes(window.location.pathname)) return;
     fetch('/api/auth/session', { cache: 'no-store' }).then(async (response) => {
       if (!response.ok) return;
@@ -72,34 +93,64 @@ export function KpiTimer() {
         user?: { email: string; displayName: string; permissions: string[] };
       };
       if (hasTechnicalOnlyAccess(data.user?.email) || !data.user?.permissions.includes('kpis')) return;
+      setHeaderSlot(document.getElementById('kpi-timer-slot'));
       setMaintenanceAllowed(canManageMaintenance(data.user));
       setAvailable(true);
       const stored = localStorage.getItem(storageKey);
-      if (stored)
-        try {
-          setActive(JSON.parse(stored));
-        } catch {
-          localStorage.removeItem(storageKey);
-        }
-    });
-  }, []);
+      if (!stored) return;
+      let legacy: ActiveTimer;
+      try {
+        legacy = JSON.parse(stored) as ActiveTimer;
+        if (!legacy || typeof legacy.startedIso !== 'string' || !Number.isFinite(Date.parse(legacy.startedIso)))
+          throw new Error('Contador local no válido.');
+      } catch {
+        localStorage.removeItem(storageKey);
+        return;
+      }
+      if (legacy.activity !== 'mantenimiento') {
+        activateLocalTimer(legacy);
+        return;
+      }
+      if (canManageMaintenance(data.user)) {
+        maintenanceRevision.current++;
+        const timer = await saveMaintenanceTimer({ action: 'start', legacyStartedIso: legacy.startedIso });
+        maintenanceRevision.current++;
+        applyMaintenanceTimer(timer);
+        if (localStorage.getItem(storageKey) === stored) localStorage.removeItem(storageKey);
+      }
+    }).catch(() => setError('No se pudo recuperar el contador de trabajo.'));
+  }, [activateLocalTimer, applyMaintenanceTimer]);
+  useEffect(() => {
+    if (!maintenanceAllowed) return;
+    const controller = new AbortController();
+    let loading = false;
+    async function refresh() {
+      if (loading || document.hidden) return;
+      loading = true;
+      const revision = maintenanceRevision.current;
+      try {
+        const timer = await loadMaintenanceTimer(controller.signal);
+        if (!controller.signal.aborted && revision === maintenanceRevision.current)
+          applyMaintenanceTimer(timer, Boolean(localActive));
+      } catch {
+        // El siguiente refresco vuelve a consultar el estado compartido.
+      } finally {
+        loading = false;
+      }
+    }
+    void refresh();
+    const poll = window.setInterval(refresh, 5000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(poll);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [applyMaintenanceTimer, localActive, maintenanceAllowed]);
   useEffect(() => {
     if (!active) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [active]);
-  useEffect(() => {
-    if (active?.activity !== 'estado_inicial') return;
-    setCounts((current) => ({
-      ...current,
-      orders:
-        typeof active.initialOrders === 'number'
-          ? active.initialOrders
-          : current.orders,
-      notes: active.volumeCutoff
-        ? `Pedidos en Pago Aceptado hasta ${active.volumeCutoff}.`
-        : current.notes,
-    }));
   }, [active]);
   useEffect(() => {
     const receiveAutomaticWork = (
@@ -140,6 +191,13 @@ export function KpiTimer() {
     setStarting(true);
     setError('');
     try {
+      if (activity === 'mantenimiento') {
+        maintenanceRevision.current++;
+        const timer = await saveMaintenanceTimer({ action: 'start' });
+        maintenanceRevision.current++;
+        applyMaintenanceTimer(timer);
+        return;
+      }
       const started = new Date();
       let initialOrders: number | undefined;
       let volumeCutoff: string | undefined;
@@ -162,7 +220,7 @@ export function KpiTimer() {
         volumeCutoff,
       };
       localStorage.setItem(storageKey, JSON.stringify(next));
-      setActive(next);
+      activateLocalTimer(next);
       setNow(Date.now());
     } catch (startError) {
       setError(
@@ -178,6 +236,13 @@ export function KpiTimer() {
     if (!active) return;
     setError('');
     try {
+      if (active.activity === 'mantenimiento' && maintenanceTimer) {
+        maintenanceRevision.current++;
+        const timer = await saveMaintenanceTimer({ action: 'finish', id: maintenanceTimer.id, ...counts });
+        maintenanceRevision.current++;
+        applyMaintenanceTimer(timer);
+        return;
+      }
       const started = new Date(active.startedIso);
       const ended = new Date();
       await saveKpiWorkLog({
@@ -192,9 +257,9 @@ export function KpiTimer() {
         ...counts,
       });
       localStorage.removeItem(storageKey);
-      setActive(null);
+      setLocalActive(null);
       setCompleting(false);
-      setCounts({ orders: 0, products: 0, packingLists: 0, notes: '' });
+      setCounts(emptyCounts);
       window.dispatchEvent(new CustomEvent('paddytools:kpi-saved'));
     } catch (finishError) {
       setError(
@@ -224,7 +289,7 @@ export function KpiTimer() {
             ))}
           </select>
           <button disabled={starting} onClick={() => void start()}>
-            {starting ? 'Contando pedidos…' : 'Iniciar'}
+            {starting ? 'Iniciando…' : 'Iniciar'}
           </button>
           {error && <p className={styles.error}>{error}</p>}
         </div>
@@ -244,9 +309,9 @@ export function KpiTimer() {
                 min={0}
                 value={counts[field]}
                 readOnly={
-                  active.activity === 'estado_inicial' &&
+                  localActive?.activity === 'estado_inicial' &&
                   field === 'orders' &&
-                  typeof active.initialOrders === 'number'
+                  typeof localActive.initialOrders === 'number'
                 }
                 onChange={(e) =>
                   setCounts({ ...counts, [field]: Number(e.target.value) })

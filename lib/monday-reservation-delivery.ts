@@ -1,7 +1,29 @@
 import { mondayRequest } from './monday-client.ts';
 import { MONDAY_BOARDS, MONDAY_RESERVATION_COLUMNS } from './monday-config.ts';
-import { deliveredReservationLabel, isDeliveredReservation, reservationPendingUnits } from './reservation-preparation.ts';
+import { deliveredReservationLabel, isDeliveredReservation, reservationPendingUnits, STORE_PICKUP_PREPARED_STATUS } from './reservation-preparation.ts';
 import { searchKey } from './global-search.ts';
+
+async function changeReservationValues(token: string, item: string, values: Record<string, unknown>, createLabels = false) {
+  const result = await mondayRequest(
+    'mutation ($board:ID!, $item:ID!, $values:JSON!, $createLabels:Boolean!) { change_multiple_column_values(board_id:$board, item_id:$item, column_values:$values, create_labels_if_missing:$createLabels) { id } }',
+    { board: MONDAY_BOARDS[0].id, item, values: JSON.stringify(values), createLabels }, token,
+  ) as { change_multiple_column_values?: { id?: string } };
+  if (result.change_multiple_column_values?.id !== item) throw new Error('Actualización no confirmada en Monday.');
+}
+
+export async function markMondayReservationPrepared(row: { id: string; status: string }, token: string) {
+  if (isDeliveredReservation(row.status) || searchKey(row.status) === STORE_PICKUP_PREPARED_STATUS) return;
+  await changeReservationValues(token, row.id, {
+    [MONDAY_RESERVATION_COLUMNS.status]: { label: STORE_PICKUP_PREPARED_STATUS },
+  }, true);
+}
+
+export async function restoreMondayReservationToPrepare(row: { id: string; status: string }, token: string) {
+  if (searchKey(row.status) === 'PARA PREPARAR') return;
+  await changeReservationValues(token, row.id, {
+    [MONDAY_RESERVATION_COLUMNS.status]: { label: 'PARA PREPARAR' },
+  });
+}
 
 export async function mondayReservationDelivery(token: string) {
   const board = MONDAY_BOARDS[0].id;
@@ -40,11 +62,6 @@ export async function mondayReservationDelivery(token: string) {
       values[MONDAY_RESERVATION_COLUMNS.endDate] = { date: endDate };
     }
     if (!Object.keys(values).length) return;
-    const item = row.id;
-    const result = await mondayRequest(
-      'mutation ($board:ID!, $item:ID!, $values:JSON!) { change_multiple_column_values(board_id:$board, item_id:$item, column_values:$values, create_labels_if_missing:false) { id } }',
-      { board, item, values: JSON.stringify(values) }, token,
-    ) as { change_multiple_column_values?: { id?: string } };
-    if (result.change_multiple_column_values?.id !== item) throw new Error('Actualización no confirmada en Monday.');
+    await changeReservationValues(token, row.id, values);
   } };
 }

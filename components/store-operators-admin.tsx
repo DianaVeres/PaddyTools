@@ -57,9 +57,9 @@ export function StoreOperatorsAdmin() {
       <p>Estos nombres aparecen en el desplegable de la sesión de tienda@paddy.es.</p></div></div>
     <form onSubmit={(event) => { event.preventDefault(); void create(); }}>
       <div className="tic-fields"><label>Nombre completo
-        <Input value={name} maxLength={100} required onChange={(event) => setName(event.target.value)} />
+        <Input value={name} maxLength={100} required disabled={busy} onChange={(event) => setName(event.target.value)} />
       </label></div>
-      <Button disabled={busy || !name.trim()}>Añadir persona</Button>
+      <Button type="submit" disabled={busy || !name.trim()}>Añadir persona</Button>
     </form>
     {notice && <p role="status">{notice}</p>}
     {operators.length > 0 && <ul className="list-disc pl-5">

@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { env } from 'cloudflare:workers';
 import { getDb } from '@/db';
 import { manufacturingGarments, manufacturingOrders } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
 import { manufacturingGroup } from '@/lib/manufacturing-destination';
+
+import { isManufacturingOrderNumber, manufacturingCaptureFilename, manufacturingReferenceSequence } from '@/lib/manufacturing-order-number';
+import { insertManufacturingOrder, nextManufacturingOrderNumber } from '@/lib/manufacturing-order-store';
 
 const clean = (value: string) =>
   value
@@ -121,18 +124,20 @@ async function productionItems(boardId: string, token: string) {
   return items;
 }
 
+function matchProductionOrder(items: MondayItem[], orderNumber: string) {
+  const groupItems = items.filter((candidate) => clean(candidate.group?.title || '') === clean(manufacturingGroup));
+  const references = (candidate: MondayItem) => [candidate.name,
+    ...(candidate.column_values ?? []).filter((value) => clean(value.column?.title || '') === 'OF').map((value) => value.text || ''),
+  ];
+  const numericReference = manufacturingReferenceSequence(orderNumber);
+  return groupItems.find((candidate) => references(candidate).some((value) => clean(value) === clean(orderNumber)))
+    ?? groupItems.find((candidate) => numericReference !== null && references(candidate)
+      .some((value) => manufacturingReferenceSequence(value) === numericReference));
+}
+
 async function findProductionItem(orderNumber: string, token: string) {
   const board = await productionBoard(token);
-  const item = (await productionItems(board.id, token)).find((candidate) => {
-    if (clean(candidate.group?.title || '') !== clean(manufacturingGroup))
-      return false;
-    if (clean(candidate.name) === clean(orderNumber)) return true;
-    return candidate.column_values?.some(
-      (value) =>
-        clean(value.column?.title || '') === 'OF' &&
-        clean(value.text || '') === clean(orderNumber),
-    );
-  });
+  const item = matchProductionOrder(await productionItems(board.id, token), orderNumber);
   if (!item)
     throw new Error(
       `No se encontró la orden ${orderNumber} en el grupo “${manufacturingGroup}”.`,
@@ -310,21 +315,13 @@ async function manufacturingOptions(token: string) {
 }
 
 async function localManufacturingOptions() {
-  const [garments, orders] = await Promise.all([
+  const [garments, orderNumber] = await Promise.all([
     getDb()
       .select()
       .from(manufacturingGarments)
       .where(eq(manufacturingGarments.active, true)),
-    getDb()
-      .select({ orderNumber: manufacturingOrders.orderNumber })
-      .from(manufacturingOrders),
+    nextManufacturingOrderNumber(),
   ]);
-  const orderNumber = nextManufacturingNumber(
-    orders.map((order, index) => ({
-      id: String(index),
-      name: order.orderNumber,
-    })),
-  );
   const fabrics = garments.map((row) => ({
     id: row.id,
     garment: row.garment,
@@ -375,7 +372,7 @@ function manufacturingPrefill(item: MondayItem) {
   const first = (...labels: string[]) =>
     labels.map((label) => columns.get(clean(label))).find(Boolean) || '';
   const dateValue = first('FECHA ETRADA EN MONDAY', 'FECHA ENTRADA EN MONDAY');
-  const dateParts = dateValue.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+  const dateParts = dateValue.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   const creationDate = dateParts
     ? `${dateParts[3]}-${dateParts[2].padStart(2, '0')}-${dateParts[1].padStart(2, '0')}`
     : dateValue.slice(0, 10);
@@ -434,21 +431,14 @@ async function syncMonday(
       column.type === 'date'
         ? { date: raw }
         : column.type === 'numbers'
-          ? Number(raw)
+          ? (key === 'orderNumber' ? manufacturingReferenceSequence(raw) : Number(raw))
           : column.type === 'status'
             ? { label: raw }
             : column.type === 'dropdown'
               ? { labels: [raw] }
               : raw;
   }
-  const existing = allItems.find((candidate) =>
-    candidate.column_values?.some(
-      (value) =>
-        clean(value.column?.title || '') === 'OF' &&
-        clean(value.text || '') === clean(orderNumber),
-    ),
-  );
-  let item = existing;
+  let item = matchProductionOrder(allItems, orderNumber);
   if (!item) {
     const group = board.groups?.find(
       (candidate) => clean(candidate.title) === clean(manufacturingGroup),
@@ -501,7 +491,7 @@ async function syncMonday(
     form.append(
       'variables[file]',
       new Blob([bytes], { type: 'image/png' }),
-      `OF-${orderNumber}.png`,
+      manufacturingCaptureFilename(orderNumber),
     );
     const upload = await fetch('https://api.monday.com/v2/file', {
       method: 'POST',
@@ -571,80 +561,78 @@ export async function GET(request: NextRequest) {
       );
     }
   }
-  const rows = await getDb()
-    .select()
-    .from(manufacturingOrders)
-    .orderBy(desc(manufacturingOrders.createdAt))
-    .limit(250);
-  return NextResponse.json({
-    orders: rows.map((row) => ({ ...row, data: JSON.parse(row.payload) })),
-  });
+  if (request.nextUrl.searchParams.get('nextNumber') === '1') {
+    const orderNumber = await nextManufacturingOrderNumber();
+    return orderNumber
+      ? NextResponse.json({ orderNumber }, { headers: { 'Cache-Control': 'private, no-store' } })
+      : NextResponse.json({ error: 'Se ha agotado la numeración de órdenes de fabricación.' }, { status: 409 });
+  }
+  const db = getDb();
+  const id = request.nextUrl.searchParams.get('id')?.trim();
+  if (id) {
+    const [order] = await db.select({
+      payload: manufacturingOrders.payload,
+      imageData: manufacturingOrders.imageData,
+    }).from(manufacturingOrders).where(eq(manufacturingOrders.id, id)).limit(1);
+    if (!order) return NextResponse.json({ error: 'Orden de fabricación no encontrada.' }, { status: 404 });
+    return NextResponse.json({ order: { data: JSON.parse(order.payload), imageData: order.imageData } });
+  }
+  if (request.nextUrl.searchParams.get('summary') === '1') {
+    const orders = await db.select({
+      id: manufacturingOrders.id,
+      orderNumber: manufacturingOrders.orderNumber,
+      article: manufacturingOrders.article,
+      garment: manufacturingOrders.garment,
+      customer: manufacturingOrders.customer,
+      createdAt: manufacturingOrders.createdAt,
+    }).from(manufacturingOrders).orderBy(desc(manufacturingOrders.createdAt)).limit(250);
+    return NextResponse.json({ orders });
+  }
+  const rows = await db.select().from(manufacturingOrders).orderBy(desc(manufacturingOrders.createdAt)).limit(250);
+  return NextResponse.json({ orders: rows.map((row) => ({ ...row, data: JSON.parse(row.payload) })) });
 }
 
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
-  if (!user)
-    return NextResponse.json({ error: 'No autorizado.' }, { status: 401 });
-  if (!user.permissions.includes('fabricacion'))
-    return NextResponse.json(
-      { error: 'No tienes permiso para acceder a Orden de fabricación.' },
-      { status: 403 },
-    );
-  const body = (await request.json()) as {
-    data?: Record<string, unknown>;
-    imageData?: string;
-  };
+  if (!user) return NextResponse.json({ error: 'No autorizado.' }, { status: 401 });
+  if (!user.permissions.includes('fabricacion')) return NextResponse.json({ error: 'No tienes permiso para acceder a Orden de fabricación.' }, { status: 403 });
+  const body = await request.json() as { data?: Record<string, unknown>; imageData?: string; requestId?: string };
   const data = body.data || {};
-  const orderNumber = asText(data.orderNumber).trim();
+  const expectedNumber = data.orderNumber;
   const article = asText(data.article).trim();
-  if (!orderNumber || !article)
-    return NextResponse.json(
-      { error: 'Nº de orden y artículo son obligatorios.' },
-      { status: 400 },
-    );
+  if (!article) return NextResponse.json({ error: 'El artículo es obligatorio.' }, { status: 400 });
+  const requestId = asText(body.requestId);
+  if (!isManufacturingOrderNumber(expectedNumber) || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId))
+    return NextResponse.json({ error: 'Actualiza la página para usar la numeración automática.' }, { status: 400 });
   const imageData = asText(body.imageData);
-  const id = `OF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  if (!imageData.startsWith('data:image/png;base64,'))
+    return NextResponse.json({ error: 'Falta la captura PNG de la orden.' }, { status: 400 });
+  const id = `OF-${requestId.toUpperCase()}`;
+  let orderNumber: string | null;
   try {
-    await getDb()
-      .insert(manufacturingOrders)
-      .values({
-        id,
-        orderNumber,
-        article,
-        garment: asText(data.garment),
-        customer: asText(data.customer),
-        payload: JSON.stringify(data),
-        imageData,
-        createdBy: user.email,
-        createdAt: new Date(),
-      });
+    orderNumber = await insertManufacturingOrder({ id, expectedNumber, article, garment: asText(data.garment),
+      customer: asText(data.customer), data, imageData, createdBy: user.email });
+    if (!orderNumber) {
+      const [existing] = await getDb().select({
+        orderNumber: manufacturingOrders.orderNumber, mondayItemId: manufacturingOrders.mondayItemId,
+      }).from(manufacturingOrders).where(and(eq(manufacturingOrders.id, id), eq(manufacturingOrders.createdBy, user.email))).limit(1);
+      if (existing) return NextResponse.json({ id, ...existing, alreadySaved: true });
+      const next = await nextManufacturingOrderNumber();
+      return NextResponse.json({ orderNumber: next, error: next && next !== expectedNumber
+        ? 'Otra orden ha utilizado ese número.'
+        : 'No se pudo asignar un número de orden de fabricación.' }, { status: 409 });
+    }
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : 'No se pudo guardar la orden.',
-      },
-      { status: 502 },
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'No se pudo guardar la orden.' }, { status: 502 });
   }
   try {
-    const token = String(
-      (env as unknown as Record<string, string>).MONDAY_API_TOKEN || '',
-    );
+    const token = String((env as unknown as Record<string, string>).MONDAY_API_TOKEN || '');
     if (!token) throw new Error('Monday todavía no está configurado.');
-    const mondayItemId = await syncMonday(data, imageData, token);
-    await getDb()
-      .update(manufacturingOrders)
-      .set({ mondayItemId })
-      .where(eq(manufacturingOrders.id, id));
-    return NextResponse.json({ id, mondayItemId }, { status: 201 });
+    const mondayItemId = await syncMonday({ ...data, orderNumber }, imageData, token);
+    await getDb().update(manufacturingOrders).set({ mondayItemId }).where(eq(manufacturingOrders.id, id));
+    return NextResponse.json({ id, orderNumber, mondayItemId }, { status: 201 });
   } catch (error) {
-    const mondayError =
-      error instanceof Error
-        ? error.message
-        : 'No se pudo sincronizar con Monday.';
-    return NextResponse.json({ id, mondayError }, { status: 201 });
+    const mondayError = error instanceof Error ? error.message : 'No se pudo sincronizar con Monday.';
+    return NextResponse.json({ id, orderNumber, mondayError }, { status: 201 });
   }
 }

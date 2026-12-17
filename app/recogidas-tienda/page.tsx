@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StorePickupDialog } from '@/components/order-preparation/store-pickup-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +8,8 @@ import { foldSearchText } from '@/lib/global-search';
 import '../preparar-pedidos/preparar-pedidos.css';
 
 type Pickup = { id: string; orderNumber: string; customerName: string; details: string[] } &
-  ({ kind: 'pedido'; orderId: number; completedAt: string } | { kind: 'reserva' | 'incidencia' });
+  ({ kind: 'pedido'; orderId: number; completedAt: string } |
+    { kind: 'reserva'; needsMondaySync?: boolean; canUndoPreparation?: boolean; undoPending?: boolean } | { kind: 'incidencia' });
 const labels = { pedido: 'Pedido', reserva: 'Reserva', incidencia: 'Incidencia' };
 
 export default function StorePickupsPage() {
@@ -16,6 +17,8 @@ export default function StorePickupsPage() {
   const [selected, setSelected] = useState<Pickup | null>(null);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [syncingId, setSyncingId] = useState('');
+  const [undoingId, setUndoingId] = useState('');
   const [notice, setNotice] = useState('');
 
   async function load(signal?: AbortSignal) {
@@ -39,8 +42,57 @@ export default function StorePickupsPage() {
     return () => controller.abort();
   }, []);
 
-  const key = foldSearchText(query);
-  const visible = rows.filter((row) => foldSearchText(row.orderNumber).includes(key) || foldSearchText(row.customerName).includes(key));
+  async function syncWithMonday(row: Pickup) {
+    setSyncingId(row.id);
+    setNotice('');
+    try {
+      const response = await fetch('/api/store-pickups', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: row.id }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || 'No se pudo sincronizar la reserva con Monday.');
+      setRows((current) => current.map((pickup) => pickup.kind === 'reserva' && pickup.id === row.id
+        ? { ...pickup, needsMondaySync: false } : pickup));
+      setNotice(`Reserva ${row.orderNumber} marcada en Monday como preparada para recoger.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'No se pudo sincronizar la reserva con Monday.');
+    } finally { setSyncingId(''); }
+  }
+
+  async function undoPreparation(row: Pickup) {
+    if (!window.confirm(`¿Deshacer la preparación de ${row.orderNumber}? Las prendas pendientes volverán a Preparar reservas.`)) return;
+    setUndoingId(row.id);
+    setNotice('');
+    try {
+      const response = await fetch('/api/store-pickups', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: row.id, action: 'undo-preparation' }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || 'No se pudo deshacer la preparación.');
+      await load();
+      setNotice(`Reserva ${row.orderNumber} devuelta a Preparar reservas y marcada en Monday como PARA PREPARAR.`);
+    } catch (error) {
+      await load();
+      setNotice(error instanceof Error ? error.message : 'No se pudo deshacer la preparación.');
+    } finally { setUndoingId(''); }
+  }
+
+  const searchRows = useMemo(() => rows.map((row) => ({
+    row,
+    reference: foldSearchText(row.orderNumber),
+    customer: foldSearchText(row.customerName),
+  })), [rows]);
+  const visible = useMemo(() => {
+    const key = foldSearchText(query);
+    if (!key) return rows;
+    return searchRows.filter(({ reference, customer }) => reference.includes(key) || customer.includes(key))
+      .map(({ row }) => row);
+  }, [query, rows, searchRows]);
+  const changing = Boolean(syncingId || undoingId);
 
   return <main className="order-preparation-page min-h-screen">
     <header className="order-preparation-topbar"><a href="/">← PaddyTools</a><strong>Recogidas en tienda</strong></header>
@@ -51,7 +103,7 @@ export default function StorePickupsPage() {
           <label className="grid min-w-0 flex-1 gap-1">Referencia o nombre del cliente
             <Input value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
-          <Button type="button" variant="outline" disabled={loading} onClick={() => void load()}>Actualizar</Button>
+          <Button type="button" variant="outline" disabled={loading || changing} onClick={() => void load()}>Actualizar</Button>
         </div>
         {notice && <p role="status">{notice}</p>}
         {loading ? <p>Cargando recogidas…</p> : !visible.length ? <p>No hay recogidas pendientes para esta búsqueda.</p> :
@@ -62,7 +114,18 @@ export default function StorePickupsPage() {
                 {row.details.map((item, index) => <li className="whitespace-pre-line" key={index}>{item}</li>)}
               </ul></details>}
             </div>
-            <Button type="button" className="min-h-11" onClick={() => setSelected(row)}>Recoger</Button>
+            <div className="flex flex-wrap gap-2">
+              {row.kind === 'reserva' && row.needsMondaySync && !row.undoPending && <Button type="button" variant="outline"
+                className="min-h-11" disabled={changing} onClick={() => void syncWithMonday(row)}>
+                {syncingId === row.id ? 'Sincronizando…' : 'Sincronizar con Monday'}
+              </Button>}
+              {row.kind === 'reserva' && row.canUndoPreparation && <Button type="button" variant="outline"
+                className="min-h-11" disabled={changing} onClick={() => void undoPreparation(row)}>
+                {undoingId === row.id ? 'Deshaciendo…' : 'Deshacer preparación'}
+              </Button>}
+              <Button type="button" className="min-h-11" disabled={changing || (row.kind === 'reserva' && row.undoPending)}
+                onClick={() => setSelected(row)}>Recoger</Button>
+            </div>
           </article>)}
       </section>
     </div>

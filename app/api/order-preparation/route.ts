@@ -8,9 +8,10 @@ import { sessionActor } from '@/lib/session-operator';
 import { buildReservationNote, buildShippingNote } from '@/lib/delivery-message';
 import {
   barcodesForPreparationItem,
+  indexPreparationCatalog,
   preparationSkuParts,
 } from '@/lib/order-preparation-catalog';
-import { loadAcceptedPaymentOrders, loadPreparationOrder, loadPreparationStatuses } from '@/lib/woo-order-preparation';
+import { loadAcceptedPaymentOrders, loadPreparationOrder } from '@/lib/woo-order-preparation';
 import { isDeliveredReservation } from '@/lib/reservation-preparation';
 import { lookupMondayRecords } from '@/lib/monday-lookup';
 import { acceptedPaymentStatusSlug } from '@/lib/woo-initial-status-count';
@@ -76,11 +77,15 @@ export async function GET(request: NextRequest) {
       { status: 503 },
     );
   try {
-    const statuses = await loadPreparationStatuses(config);
-    const result = await loadAcceptedPaymentOrders(config, statuses);
+    const db = getDb();
+    const result = await loadAcceptedPaymentOrders(config);
+    const completions = await db.select().from(orderPreparationCompletions)
+      .orderBy(desc(orderPreparationCompletions.completedAt));
+    const completedIds = new Set(completions.map((row) => row.orderId));
+    const orders = result.orders.filter((order) => !completedIds.has(order.id));
     const articles = [
       ...new Set(
-        result.orders.flatMap((order) =>
+        orders.flatMap((order) =>
           order.items
             .map((item) => preparationSkuParts(item.sku).article)
             .filter(Boolean),
@@ -88,35 +93,27 @@ export async function GET(request: NextRequest) {
       ),
     ];
     const catalog = articles.length
-      ? await getDb()
+      ? await db
           .select()
           .from(inventoryCatalog)
           .where(
-            inArray(
-              sql<string>`upper(replace(replace(replace(${inventoryCatalog.article}, ' ', ''), '-', ''), '.', ''))`,
-              articles,
-            ),
+            sql`upper(replace(replace(replace(${inventoryCatalog.article}, ' ', ''), '-', ''), '.', ''))
+              IN (SELECT value FROM json_each(${JSON.stringify(articles)}))`,
           )
       : [];
-    const completions = await getDb()
-      .select()
-      .from(orderPreparationCompletions)
-      .orderBy(desc(orderPreparationCompletions.completedAt));
-    const completionsById = new Map(completions.map((row) => [row.orderId, row]));
+    const catalogByArticle = indexPreparationCatalog(catalog);
     const today = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Europe/Madrid',
     }).format(new Date());
     return NextResponse.json({
       ...result,
-      orders: result.orders
-        .filter((order) => !completionsById.has(order.id))
-        .map((order) => ({
-          ...order,
-          items: order.items.map((item) => ({
-            ...item,
-            barcodes: barcodesForPreparationItem(item, catalog),
-          })),
+      orders: orders.map((order) => ({
+        ...order,
+        items: order.items.map((item) => ({
+          ...item,
+          barcodes: barcodesForPreparationItem(item, catalogByArticle),
         })),
+      })),
       finalizedToday: completions.filter((row) => row.completionDate === today).length,
       preparedToday: completions
         .filter((row) => !row.archivedAt && row.completionDate === today && row.treatment !== 'store-ready')

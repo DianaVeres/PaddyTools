@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PreparationNavigation, registerCatalogPreparationScan, PreparationProduct, PreparationScanner, PreparationScanAlert } from '@/components/order-preparation/preparation-products';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { fetchReservations } from '@/lib/dashboard-api';
@@ -12,17 +13,20 @@ import { buildShippingNote } from '@/lib/delivery-message';
 import { foldSearchText } from '@/lib/global-search';
 import { beginAutomaticWork, cancelAutomaticWork, completeAutomaticWork, readAutomaticWork } from '@/lib/kpi-auto-timer';
 import { printStandaloneLabel } from '@/lib/label-print';
-import { canPrepareReservation, reservationBarcodeMatches, reservationPendingUnits, reservationReference } from '@/lib/reservation-preparation';
+import { canPrepareReservation, reservationBarcodeMatches, reservationLabelDestination, reservationPendingUnits, reservationReference } from '@/lib/reservation-preparation';
+import { indexReservationPreparation, searchReservationPreparation } from '@/lib/reservation-preparation-search';
 import '../preparar-pedidos/preparar-pedidos.css';
 
 const article = (row: Reservation) => row.articleDescription || row.article || row.code;
 const eligible = canPrepareReservation;
 const TIMER_KEY = 'preparar-reservas';
 const panel = 'grid min-w-0 gap-3 rounded-xl border bg-white p-3';
+const emptyGroup: Reservation[] = [];
 
 export default function PrepareReservationsPage() {
-  const [rows, setRows] = useState<Reservation[]>([]);
+  const [rows, setRows] = useState<Reservation[] | null>(null);
   const [filter, setFilter] = useState('');
+  const [sizeFilter, setSizeFilter] = useState('');
   const [scan, setScan] = useState('');
   const [reference, setReference] = useState('');
   const [barcode, setBarcode] = useState('');
@@ -39,12 +43,24 @@ export default function PrepareReservationsPage() {
   const detail = useRef<HTMLElement>(null);
   const barcodeInput = useRef<HTMLInputElement>(null);
   const scanInFlight = useRef(false);
-  const group = rows.filter((row) => reference && reservationReference(row.reference) === reference);
-  const pendingItems = group.filter(eligible);
+  const index = useMemo(() => indexReservationPreparation(rows ?? []), [rows]);
+  const group = reference ? index.byReference.get(reference) ?? emptyGroup : emptyGroup;
+  const pendingItems = useMemo(() => group.filter(eligible), [group]);
   const selection = pendingItems.filter((row) => scannedUnits[row.id] === reservationPendingUnits(row)).map((row) => row.id);
   const query = foldSearchText(filter);
-  const matches = query ? rows.filter((row) => eligible(row) &&
-    [row.reference, row.code].some((value) => foldSearchText(value).includes(query))) : [];
+  const searchMatches = useMemo(() => searchReservationPreparation(index, filter), [index, filter]);
+  const sizes = useMemo(() => [...new Set([sizeFilter, ...searchMatches.map(({ size }) => size)].filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right, 'es', { numeric: true })), [searchMatches, sizeFilter]);
+  const { matches, reservationTotal, pickupTotal } = useMemo(() => {
+    const matches = sizeFilter ? searchMatches.filter(({ size }) => size === sizeFilter) : searchMatches;
+    const references = new Set<string>();
+    const pickupReferences = new Set<string>();
+    for (const { baseReference, storePickup } of matches) {
+      references.add(baseReference);
+      if (storePickup) pickupReferences.add(baseReference);
+    }
+    return { matches, reservationTotal: references.size, pickupTotal: pickupReferences.size };
+  }, [searchMatches, sizeFilter]);
 
   async function load() {
     setLoading(true);
@@ -71,13 +87,14 @@ export default function PrepareReservationsPage() {
 
   function open(value: string) {
     const key = reservationReference(value);
-    if (!key || !rows.some((row) => reservationReference(row.reference) === key)) {
+    const reservationItems = index.byReference.get(key);
+    if (!key || !reservationItems) {
       setNotice('No se ha encontrado esa reserva en el listado de Monday.');
       return;
     }
     const context = 'Reserva ' + key;
     if (readAutomaticWork(TIMER_KEY)?.context !== context) cancelAutomaticWork(TIMER_KEY);
-    if (rows.some((row) => reservationReference(row.reference) === key && eligible(row)))
+    if (reservationItems.some(eligible))
       beginAutomaticWork(TIMER_KEY, 'preparacion_reservas', context);
     setReference(key);
     setScan('');
@@ -129,9 +146,9 @@ export default function PrepareReservationsPage() {
       };
       if (!response.ok) throw new Error(data.error || 'No se pudo actualizar Monday.');
       const queued = new Set(data.queuedIds ?? []);
-      setRows((current) => current.filter((row) => !queued.has(row.id)).map((row) =>
+      setRows((current) => current?.filter((row) => !queued.has(row.id)).map((row) =>
         data.updatedIds.includes(row.id) ? { ...row, status: data.status } : row,
-      ));
+      ) ?? null);
       setScannedUnits((current) => Object.fromEntries(
         Object.entries(current).filter(([id]) => !data.updatedIds.includes(id) && !queued.has(id)),
       ));
@@ -150,9 +167,10 @@ export default function PrepareReservationsPage() {
         if (data.failedIds.length)
           beginAutomaticWork(TIMER_KEY, 'preparacion_reservas', 'Reserva ' + reference);
       }
+      const updatedCount = data.updatedIds.length + queued.size;
       setNotice((data.failedIds.length
-        ? `Actualizadas en Monday: ${data.updatedIds.length}. Pendientes de reintentar: ${data.failedIds.length}.`
-        : `Prendas actualizadas en Monday: ${data.updatedIds.length}.`) + (queued.size ? ` Preparadas para recoger en tienda: ${queued.size}.` : '') + timingWarning);
+        ? `Actualizadas en Monday: ${updatedCount}. Pendientes de reintentar: ${data.failedIds.length}.`
+        : `Prendas actualizadas en Monday: ${updatedCount}.`) + (queued.size ? ` Preparadas para recoger en tienda: ${queued.size}.` : '') + timingWarning);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo preparar la reserva.');
     } finally {
@@ -175,9 +193,26 @@ export default function PrepareReservationsPage() {
       <div className="order-preparation-shell grid gap-3">
         <PreparationNavigation current="reservas" />
         <section className={panel}>
-          <label className="grid gap-1">Código de artículo o número de reserva
-            <Input value={filter} disabled={loading || saving} onChange={(e) => setFilter(e.target.value)} />
-          </label>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)]">
+            <label className="grid gap-1">Código de artículo o número de reserva
+              <Input value={filter} disabled={loading || saving} onChange={(e) => {
+                setFilter(e.target.value);
+                setSizeFilter('');
+              }} />
+            </label>
+            <label className="grid gap-1">Talla
+              <select className="h-8 min-w-0 rounded-lg border bg-white px-2 text-sm disabled:opacity-50"
+                value={sizeFilter} disabled={loading || saving || !sizes.length}
+                onChange={(e) => setSizeFilter(e.target.value)}>
+                <option value="">Todas las tallas</option>
+                {sizes.map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+          </div>
+          {!loading && rows && query && <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <strong>{reservationTotal} {reservationTotal === 1 ? 'reserva pendiente' : 'reservas pendientes'}</strong>
+            <span>Recogidas en tienda: {pickupTotal}</span>
+          </p>}
           <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto]" onSubmit={(e) => { e.preventDefault(); open(scan); }}>
             <Input aria-label="Número de reserva" placeholder="Escanea el QR o escribe el número" value={scan}
               disabled={loading || saving || checkingBarcode} onChange={(e) => setScan(e.target.value)} />
@@ -225,18 +260,18 @@ export default function PrepareReservationsPage() {
             {message && !email && !whatsapp && <p>No hay un contacto único y válido para este aviso.</p>}
           </div>}
         </section>}
-        {query && <section className="grid gap-2">
-          <h2 className="font-bold">Resultados ({matches.length})</h2>
-          {matches.map((row) => (
+        {matches.length > 0 && <section aria-label="Resultados de búsqueda" className="grid gap-2">
+          {matches.map(({ row, storePickup }) => (
             <article key={row.id} className={panel + ' sm:grid-cols-[1fr_auto_auto]'}>
               <div className="min-w-0 break-words"><b>{row.reference} · {article(row)}</b><br />
                 {row.customer} · {row.code} · Talla {row.size || '—'}
+                {storePickup && <Badge className="ml-2">Recogida en tienda</Badge>}
               </div>
               <Button type="button" variant="outline" disabled={saving || checkingBarcode} onClick={() => open(row.reference)}>Abrir</Button>
               <Button type="button" variant="outline" disabled={saving} onClick={() => {
                 void printStandaloneLabel([
                   `RESERVA ${row.reference}`, `NOMBRE: ${row.customer}`,
-                  `ARTÍCULO: ${article(row)} · ${row.size}`, `COLEGIO: ${row.school}`,
+                  `ARTÍCULO: ${article(row)} · ${row.size}`, reservationLabelDestination(row),
                 ], row.reference, 'ESCANEAR RESERVA').catch(() => setNotice('No se pudo abrir la etiqueta.'));
               }}>Imprimir etiqueta</Button>
             </article>

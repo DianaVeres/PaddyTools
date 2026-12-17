@@ -98,6 +98,9 @@ assert.deepEqual(wooSearchVariants('Sandra Flórez'), [
   'Flórez',
   'Florez',
 ]);
-assert.deepEqual(wooSearchVariants('612 345 678'), ['612345678', '612 345 678', '612', '345', '678']);
+assert.deepEqual(wooSearchVariants('612 345 678'), ['612345678', '34612345678', '612 345 678', '612', '345', '678']);
+assert.deepEqual(wooSearchVariants('612345678'), ['612345678', '34612345678']);
+assert.deepEqual(wooSearchVariants('+34612345678'), ['34612345678', '612345678', '+34612345678']);
+assert.deepEqual(wooSearchVariants('0034612345678'), ['0034612345678', '612345678', '34612345678']);
 
 console.log('Búsqueda global verificada.');

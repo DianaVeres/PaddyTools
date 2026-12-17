@@ -11,18 +11,19 @@ type ReceivedReturn = {
   quantity: number; size: string; receivedAt: string; customer: string; orderDate: string;
   attended: boolean | null;
 };
-const emptyFilters = { from: '', to: '', status: '', query: '' };
+const defaultFilters = { from: '', to: '', status: 'ko', query: '' };
 const receivedDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeZone: 'Europe/Madrid' });
 
 export default function ReceivedReturnsPage() {
-  const [draft, setDraft] = useState(emptyFilters);
-  const [filters, setFilters] = useState(emptyFilters);
+  const [draft, setDraft] = useState(defaultFilters);
+  const [filters, setFilters] = useState(defaultFilters);
   const [page, setPage] = useState(0);
   const [rows, setRows] = useState<ReceivedReturn[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [incomplete, setIncomplete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [pendingOrder, setPendingOrder] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -70,6 +71,28 @@ export default function ReceivedReturnsPage() {
     }
   }
 
+  async function deleteReturn(row: ReceivedReturn) {
+    if (pendingOrder !== null || deletingId !== null || loading) return;
+    if (!window.confirm(`¿Eliminar la devolución de ${row.itemName} del pedido ${row.orderNumber}?`)) return;
+    setDeletingId(row.id);
+    setNotice('');
+    try {
+      const response = await fetch('/api/order-returns', {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: row.id }),
+      });
+      const data = await response.json() as { deleted?: boolean; error?: string };
+      if (!response.ok || !data.deleted) throw new Error(data.error || 'No se pudo eliminar la devolución.');
+      setRows((current) => current.filter((item) => item.id !== row.id));
+      setNotice(`Devolución del pedido ${row.orderNumber} eliminada.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'No se pudo eliminar la devolución.');
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   function changePage(nextPage: number) {
     setLoading(true);
     setNotice('');
@@ -88,11 +111,11 @@ export default function ReceivedReturnsPage() {
         <fieldset className="min-w-0 rounded-lg border bg-white p-2">
           <legend className="px-1 text-sm font-semibold">Fecha del pedido original</legend>
           <div className="flex flex-wrap gap-2">
-            <label className="grid gap-1 text-sm">Desde
-              <Input type="date" value={draft.from} max={draft.to || undefined} onChange={(event) => setDraft({ ...draft, from: event.target.value })} />
+            <label className="grid gap-1 text-sm" htmlFor="returns-from">Desde
+              <Input id="returns-from" type="date" value={draft.from} max={draft.to || undefined} onChange={(event) => setDraft({ ...draft, from: event.target.value })} />
             </label>
-            <label className="grid gap-1 text-sm">Hasta
-              <Input type="date" value={draft.to} min={draft.from || undefined} onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
+            <label className="grid gap-1 text-sm" htmlFor="returns-to">Hasta
+              <Input id="returns-to" type="date" value={draft.to} min={draft.from || undefined} onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
             </label>
           </div>
         </fieldset>
@@ -104,20 +127,20 @@ export default function ReceivedReturnsPage() {
             <option value="ko">Pendiente</option>
           </select>
         </label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">Pedido o nombre
-          <Input type="search" maxLength={120} value={draft.query}
+        <label className="grid min-w-0 gap-1 text-sm font-semibold" htmlFor="returns-query">Pedido o nombre
+          <Input id="returns-query" type="search" maxLength={120} value={draft.query}
             onChange={(event) => setDraft({ ...draft, query: event.target.value })} />
         </label>
-        <Button type="submit" disabled={loading || pendingOrder !== null}>Buscar</Button>
-        <Button type="button" variant="outline" disabled={loading || pendingOrder !== null}
-          onClick={() => { setDraft(emptyFilters); setFilters({ ...emptyFilters }); changePage(0); }}>Limpiar</Button>
+        <Button type="submit" disabled={loading || pendingOrder !== null || deletingId !== null}>Buscar</Button>
+        <Button type="button" variant="outline" disabled={loading || pendingOrder !== null || deletingId !== null}
+          onClick={() => { setDraft(defaultFilters); setFilters({ ...defaultFilters }); changePage(0); }}>Limpiar</Button>
       </form>
     </ReturnsNavigation>
     <section className="grid min-w-0 gap-3 rounded-xl border bg-white p-3">
       <h1 className="text-lg font-bold">Devoluciones recibidas</h1>
-      {notice && <p role="status">{notice}</p>}
-      {incomplete && <p role="status">WooCommerce no devolvió los datos de algunos pedidos. Sus casillas quedan deshabilitadas y pueden quedar fuera al aplicar filtros.</p>}
-      {loading ? <p role="status">Cargando devoluciones…</p> : (
+      {notice && <output>{notice}</output>}
+      {incomplete && <output>WooCommerce no devolvió los datos de algunos pedidos. Sus casillas quedan deshabilitadas y pueden quedar fuera al aplicar filtros.</output>}
+      {loading ? <output>Cargando devoluciones…</output> : (
         !rows.length ? <p>No hay devoluciones que coincidan con la búsqueda.</p> : rows.map((row) => (
           <article className="grid min-w-0 gap-2 rounded-lg border p-3" key={row.id}>
             <p className="break-words font-semibold">
@@ -129,10 +152,16 @@ export default function ReceivedReturnsPage() {
             <p className="break-words">{row.itemName}{row.sku && <> · {row.sku}</>} · Talla {row.size} · {row.quantity} uds. · Recibida {receivedDate.format(new Date(row.receivedAt))}</p>
             {row.orderDate && <p className="text-sm">Fecha del pedido {row.orderDate.split('-').reverse().join('/')}</p>}
             <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={row.attended === true} disabled={row.attended === null || pendingOrder !== null}
+              <input type="checkbox" checked={row.attended === true} disabled={row.attended === null || pendingOrder !== null || deletingId !== null}
                 onChange={(event) => void changeStatus(row, event.target.checked)} />
               Devolución atendida{row.attended === null ? ' · Estado sin confirmar' : pendingOrder === row.orderId ? ' · Guardando…' : ''}
             </label>
+            <div>
+              <Button type="button" variant="destructive" disabled={pendingOrder !== null || deletingId !== null}
+                onClick={() => void deleteReturn(row)}>
+                {deletingId === row.id ? 'Eliminando…' : 'Eliminar devolución'}
+              </Button>
+            </div>
           </article>
         ))
       )}
