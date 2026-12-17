@@ -77,7 +77,7 @@ export default function ReceivedReturnsPage() {
   }
 
   return <>
-    <ReturnsNavigation active="received">
+    <ReturnsNavigation current="received">
       <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={(event) => {
         event.preventDefault();
         setNotice('');
