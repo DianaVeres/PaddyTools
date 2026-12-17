@@ -1,6 +1,7 @@
 import { readJsonResponse } from '@/lib/http-response';
 import type { KpiSnapshot } from '@/lib/kpi-metrics';
 import type { KpiWorkLog } from '@/lib/kpi-work-log';
+import type { MaintenanceTimer } from '@/lib/kpi-maintenance-timer';
 
 async function request<T>(url: string, init?: RequestInit) {
   const response = await fetch(url, init);
@@ -33,6 +34,24 @@ export async function saveKpiWorkLog(input: Record<string, unknown>) {
   });
   if (!data.log) throw new Error('No se pudo guardar el registro de trabajo.');
   return data.log;
+}
+
+const maintenanceTimerUrl = '/api/kpi-maintenance-timer';
+
+export async function loadMaintenanceTimer(signal: AbortSignal) {
+  const { timer } = await request<{ timer: MaintenanceTimer | null }>(maintenanceTimerUrl, {
+    cache: 'no-store', signal,
+  });
+  return timer;
+}
+
+export async function saveMaintenanceTimer(input: Record<string, unknown>) {
+  const { timer } = await request<{ timer: MaintenanceTimer | null }>(maintenanceTimerUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return timer;
 }
 
 export function loadInitialStatusOrderCount(exclusiveCutoffDate: string) {

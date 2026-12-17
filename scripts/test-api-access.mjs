@@ -21,6 +21,7 @@ for (const path of [
   '/api/monday',
   '/api/order-documents',
   '/api/kpi-order-count',
+  '/api/kpi-maintenance-timer',
   '/api/return-attended',
   '/api/shipping',
 ])
