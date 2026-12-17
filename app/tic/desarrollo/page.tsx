@@ -115,7 +115,8 @@ export default function DevelopmentPage() {
         ),
       });
       const data = (await res.json()) as {
-        url?: string;
+        number?: number;
+        existing?: boolean;
         error?: string;
         sha?: string;
       };
@@ -131,7 +132,7 @@ export default function DevelopmentPage() {
           ? 'Archivo guardado en la rama segura.'
           : action === 'run-tests'
             ? 'Pruebas iniciadas.'
-            : `Pull request borrador creado: ${data.url}`,
+            : `La revisión #${data.number} ${data.existing ? 'ya está abierta' : 'se ha creado'}. Pulsa «Revisar cambios» para ver los resultados.`,
       );
       await load(branch);
     } catch (error) {
@@ -185,6 +186,7 @@ export default function DevelopmentPage() {
             value={branch}
             onChange={(e) => {
               setBranch(e.target.value);
+              setMessage('');
               setSha('');
               setPath('');
               setContent('');
@@ -237,7 +239,10 @@ export default function DevelopmentPage() {
         key={branch + ':' + revision}
         branch={branch}
         disabled={busy || dirty}
-        lock={setBusy}
+        lock={(busyNow) => {
+          if (busyNow) setMessage('');
+          setBusy(busyNow);
+        }}
         select={(next) => {
           setBranch(next);
           setContent('');

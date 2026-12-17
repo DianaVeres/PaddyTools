@@ -105,11 +105,20 @@ let merges = 0;
 let restored = false;
 const branch = 'codex/prueba';
 const worker = 'Workers Builds: gestion-unificada';
+let reviewMode = 'existing';
+let creations = 0;
 function releaseFetch(url, options) {
   const { pathname } = new URL(url);
   const path = pathname.replace('/repos/DianaVeres/PaddyTools', '');
   const body = options.body ? JSON.parse(options.body) : {};
-  if (path === '/pulls') return Response.json([{ number: 9 }]);
+  if (path === '/pulls') {
+    if (options.method === 'POST') {
+      creations++;
+      if (reviewMode === 'race') reviewMode = 'existing';
+      return Response.json({ message: 'Validation Failed' }, { status: 422 });
+    }
+    return Response.json(reviewMode === 'existing' ? [{ number: 9 }] : []);
+  }
   if (path === '/pulls/9')
     return Response.json({
       state: 'open',
@@ -269,4 +278,16 @@ assert.ok(restored);
 assert.equal(merges, 1);
 console.log(
   'Publicación confirmada, bloqueos y recuperación en rama verificados con GitHub simulado.',
+);
+
+const createReview = () => post({ action: 'pull-request', branch });
+assert.equal((await (await createReview()).json()).existing, true);
+assert.equal(creations, 0);
+reviewMode = 'race';
+assert.equal((await (await createReview()).json()).number, 9);
+assert.equal(creations, 1);
+reviewMode = 'invalid';
+assert.equal((await createReview()).status, 400);
+console.log(
+  'Revisión existente, creación simultánea y rechazo real verificados.',
 );

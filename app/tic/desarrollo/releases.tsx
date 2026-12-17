@@ -189,7 +189,9 @@ export function Releases({
         <button disabled={disabled} onClick={history}>
           <History /> Historial y recuperación
         </button>
-        <small>Guarda y crea una revisión para obtener la vista previa.</small>
+        {!review && !deployment && !versions.length && (
+          <small>Si ya hay una revisión, pulsa «Revisar cambios».</small>
+        )}
       </div>
       {notice && <p role="alert">{notice}</p>}
       {deployment && <Deployment sha={deployment} />}
