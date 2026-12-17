@@ -20,3 +20,5 @@ Este repositorio es la fuente oficial de PaddyTools. Los despliegues de
 producción se realizan mediante `scripts/deploy-production.ps1`, que valida el
 código, ejecuta las pruebas, crea copias de seguridad, aplica únicamente
 migraciones aditivas y comprueba la aplicación publicada.
+
+Prueba de funcionamiento del Centro de Desarrollo TIC.
