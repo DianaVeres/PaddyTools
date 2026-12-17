@@ -186,6 +186,7 @@ export default function DevelopmentPage() {
             value={branch}
             onChange={(e) => {
               setBranch(e.target.value);
+              setMessage('');
               setSha('');
               setPath('');
               setContent('');
@@ -238,7 +239,10 @@ export default function DevelopmentPage() {
         key={branch + ':' + revision}
         branch={branch}
         disabled={busy || dirty}
-        lock={setBusy}
+        lock={(busyNow) => {
+          if (busyNow) setMessage('');
+          setBusy(busyNow);
+        }}
         select={(next) => {
           setBranch(next);
           setContent('');
