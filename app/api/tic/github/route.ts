@@ -176,15 +176,19 @@ async function checksFor(sha: string) {
     )
   ).check_runs;
 }
-async function reviewState(branch: string) {
+async function openReview(branch: string) {
   const list = await github<Pull[]>(
     `/pulls?state=open&base=main&head=${encodeURIComponent(OWNER + ':' + branch)}`,
   );
-  if (!list.length)
+  return list.at(0);
+}
+async function reviewState(branch: string) {
+  const open = await openReview(branch);
+  if (!open)
     throw new Error(
       'Primero guarda los cambios y crea la revisión de esta rama.',
     );
-  const pr = await github<Review>('/pulls/' + list[0].number);
+  const pr = await github<Review>('/pulls/' + open.number);
   if (
     pr.state !== 'open' ||
     pr.head.ref !== branch ||
@@ -504,18 +508,35 @@ export async function POST(request: NextRequest) {
       });
     }
     if (action === 'pull-request') {
-      const result = await github<Pull>('/pulls', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: `Cambios desde TIC: ${branch}`,
-          head: branch,
-          base: 'main',
-          body: 'Cambios preparados desde el Centro de desarrollo de PaddyTools. Revisar pruebas antes de confirmar producción.',
-          draft: true,
-        }),
-      });
+      let result = await openReview(branch);
+      let existing = Boolean(result);
+      if (!result) {
+        try {
+          result = await github<Pull>('/pulls', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: `Cambios desde TIC: ${branch}`,
+              head: branch,
+              base: 'main',
+              body: 'Cambios preparados desde el Centro de desarrollo de PaddyTools. Revisar pruebas antes de confirmar producción.',
+              draft: true,
+            }),
+          });
+        } catch (error) {
+          if (!(error instanceof GithubError && error.status === 422))
+            throw error;
+          // Otro clic puede haber creado la revisión entre la consulta y el POST.
+          result = await openReview(branch);
+          if (!result)
+            throw new Error(
+              'GitHub rechazó la revisión. Comprueba que la rama tenga cambios guardados respecto a main.',
+            );
+          existing = true;
+        }
+      }
       return NextResponse.json({
         ok: true,
+        existing,
         url: result.html_url,
         number: result.number,
       });
