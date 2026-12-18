@@ -33,24 +33,26 @@ const sizes = [
   'ESP.',
 ];
 type Data = Record<string, string> & { sizesJson: string };
-type Options = Record<string, string[]>;
-type FabricRecord = { id: string; garment: string; prefill: Partial<Data> };
-const emptyOptions: Options = {
-  article: [],
-  garment: [],
-  customer: [],
-  customerOrder: [],
-  description: [],
-  markingNotes: [],
-  observations: [],
-  mainFabricRef: [],
-  mainFabricMaker: [],
-  coord1Ref: [],
-  coord1Maker: [],
-  coord2Ref: [],
-  coord2Maker: [],
-  references: [],
-};
+const articleFields = [
+  'article', 'garment', 'description', 'mainFabricRef', 'mainFabricMaker',
+  'coord1Ref', 'coord1Maker', 'coord2Ref', 'coord2Maker', 'observations', 'markingNotes',
+] as const;
+type FabricRecord = { id: string; prefill: Partial<Record<typeof articleFields[number], string>> };
+
+function articleChoices(records: FabricRecord[]) {
+  const labels = new Map<string, number>();
+  const choices = records.filter(({ prefill }) => prefill.article?.trim()).map(({ id, prefill }) => {
+    const label = [prefill.article, prefill.garment, prefill.description].filter(Boolean).join(' · ');
+    labels.set(label, (labels.get(label) ?? 0) + 1);
+    return { id, label, prefill };
+  });
+  const collator = new Intl.Collator('es', { numeric: true });
+  return choices.map(choice => ({
+    ...choice,
+    label: labels.get(choice.label) === 1 ? choice.label :
+      [choice.label, choice.prefill.mainFabricRef, choice.id].filter(Boolean).join(' · '),
+  })).sort((a, b) => collator.compare(a.label, b.label));
+}
 type Saved = {
   id: string;
   orderNumber: string;
@@ -227,8 +229,8 @@ export default function ManufacturingOrderPage() {
   const [tab, setTab] = useState<'new' | 'archive'>('new');
   const [data, setData] = useState<Data>(empty);
   const [saved, setSaved] = useState<Saved[]>([]);
-  const [options, setOptions] = useState<Options>(emptyOptions);
-  const [fabrics, setFabrics] = useState<FabricRecord[]>([]);
+  const [articleId, setArticleId] = useState('');
+  const [articles, setArticles] = useState<ReturnType<typeof articleChoices>>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const table = useMemo(
@@ -238,21 +240,18 @@ export default function ManufacturingOrderPage() {
   const change = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) => setData({ ...data, [e.target.name]: e.target.value });
-  const changeGarment = (
-    e: ChangeEvent<HTMLInputElement | HTMLSelectElement>,
-  ) => {
-    const garment = e.target.value;
-    const record = fabrics.find((candidate) => candidate.garment === garment);
-    setData((current) => ({
-      ...current,
-      ...(record?.prefill || {}),
-      garment,
-      orderNumber: current.orderNumber,
-      customer: current.customer,
-      customerOrder: current.customerOrder,
-      creationDate: current.creationDate,
-      sizesJson: current.sizesJson,
-    }));
+  const changeArticle = (id: string) => {
+    const fields = articles.find(article => article.id === id)?.prefill;
+    setArticleId(id);
+    setData(current => {
+      const next = { ...current };
+      for (const key of articleFields) next[key] = fields?.[key] ?? '';
+      next.sizesJson = JSON.stringify({
+        ...JSON.parse(current.sizesJson),
+        references: [next.mainFabricRef, next.coord1Ref, next.coord2Ref],
+      });
+      return next;
+    });
   };
   const updateSize = (size: string, col: number, value: string) => {
     const next = { ...table, [size]: [...(table[size] || ['', '', ''])] };
@@ -260,10 +259,9 @@ export default function ManufacturingOrderPage() {
     setData({ ...data, sizesJson: JSON.stringify(next) });
   };
   const load = async () => {
-    const [r, mondayResponse, schoolsResponse] = await Promise.all([
+    const [r, mondayResponse] = await Promise.all([
       fetch('/api/manufacturing-orders?summary=1', { cache: 'no-store' }),
       fetch('/api/manufacturing-orders?options=1', { cache: 'no-store' }),
-      fetch('/api/schools', { cache: 'no-store' }),
     ]);
     if (r.status === 401) {
       location.assign('/login');
@@ -273,24 +271,12 @@ export default function ManufacturingOrderPage() {
     if (r.ok) setSaved(j.orders || []);
     const monday = (await mondayResponse.json()) as {
       orderNumber?: string;
-      options?: Options;
       fabrics?: FabricRecord[];
       fabricsError?: string;
       error?: string;
     };
-    const schools = schoolsResponse.ok
-      ? ((await schoolsResponse.json()) as unknown)
-      : [];
-    const schoolOptions = Array.isArray(schools)
-      ? schools.filter((school): school is string => typeof school === 'string')
-      : [];
     if (mondayResponse.ok) {
-      setFabrics(monday.fabrics || []);
-      setOptions({
-        ...emptyOptions,
-        ...(monday.options || {}),
-        customer: schoolOptions,
-      });
+      setArticles(articleChoices(monday.fabrics || []));
       setData((current) => ({
         ...current,
         orderNumber: current.orderNumber || monday.orderNumber || '',
@@ -303,9 +289,8 @@ export default function ManufacturingOrderPage() {
         );
       }
     } else {
-      setOptions((current) => ({ ...current, customer: schoolOptions }));
       setMessage(
-        monday.error || 'No se pudieron cargar las opciones de Monday.',
+        monday.error || 'No se pudieron cargar los artículos del maestro.',
       );
     }
   };
@@ -359,6 +344,7 @@ export default function ManufacturingOrderPage() {
             : `Orden ${result.orderNumber} guardada y sincronizada con Monday.`;
         setMessage(message);
         pendingOrder.current = null;
+        setArticleId('');
         setData(empty());
         await load();
         return;
@@ -435,6 +421,7 @@ export default function ManufacturingOrderPage() {
             </div>
             <button
               onClick={() => {
+                setArticleId('');
                 setData(empty());
                 setTab('new');
                 void load();
@@ -474,8 +461,7 @@ export default function ManufacturingOrderPage() {
               <p>NUEVA ORDEN</p>
               <h1>Completa la plantilla</h1>
               <span>
-                Al guardar, se actualizará Monday y se adjuntará la captura a la
-                orden.
+                Selecciona el artículo para rellenar la ficha y completa los datos del pedido.
               </span>
             </div>
             <div>
@@ -521,26 +507,24 @@ export default function ManufacturingOrderPage() {
               </label>
             </div>
             <div className="of-grid three">
-              <Field
-                label="ARTÍCULO"
-                name="article"
-                value={data.article}
-                onChange={change}
-                options={options.article}
-              />
+              <label className="of-field">
+                <span>ARTÍCULO</span>
+                <select name="article" value={articleId} onChange={event => changeArticle(event.target.value)}>
+                  <option value="">{articles.length ? 'Selecciona un artículo…' : 'Sin artículos disponibles'}</option>
+                  {articles.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </label>
               <Field
                 label="PRENDA"
                 name="garment"
                 value={data.garment}
-                onChange={changeGarment}
-                options={options.garment}
+                onChange={change}
               />
               <Field
                 label="CLIENTE"
                 name="customer"
                 value={data.customer}
                 onChange={change}
-                options={options.customer}
               />
             </div>
             <div className="of-grid desc">
@@ -549,7 +533,6 @@ export default function ManufacturingOrderPage() {
                 name="description"
                 value={data.description}
                 onChange={change}
-                options={options.description}
               />
               <Field
                 label="FECHA CREACIÓN"
@@ -563,7 +546,6 @@ export default function ManufacturingOrderPage() {
                 name="customerOrder"
                 value={data.customerOrder}
                 onChange={change}
-                options={options.customerOrder}
               />
             </div>
             <div className="of-section-titles">
@@ -576,7 +558,6 @@ export default function ManufacturingOrderPage() {
                 fields={[['F.M.', 'markingDate', 'date']]}
                 data={data}
                 change={change}
-                options={options}
               />
               <Phase
                 title="CORTE"
@@ -586,7 +567,6 @@ export default function ManufacturingOrderPage() {
                 ]}
                 data={data}
                 change={change}
-                options={options}
               />
               <Phase
                 title="PLISADO/BORDADO"
@@ -596,7 +576,6 @@ export default function ManufacturingOrderPage() {
                 ]}
                 data={data}
                 change={change}
-                options={options}
               />
               <Phase
                 title="COSIDO"
@@ -606,7 +585,6 @@ export default function ManufacturingOrderPage() {
                 ]}
                 data={data}
                 change={change}
-                options={options}
               />
               <Phase
                 title="T. PRINCIPAL"
@@ -616,7 +594,6 @@ export default function ManufacturingOrderPage() {
                 ]}
                 data={data}
                 change={change}
-                options={options}
               />
               <Phase
                 title="T. COORDINADO"
@@ -626,7 +603,6 @@ export default function ManufacturingOrderPage() {
                 ]}
                 data={data}
                 change={change}
-                options={options}
               />
               <Phase
                 title="T. COORDINADO"
@@ -636,7 +612,6 @@ export default function ManufacturingOrderPage() {
                 ]}
                 data={data}
                 change={change}
-                options={options}
               />
             </div>
             <div className="of-bottom">
@@ -649,10 +624,9 @@ export default function ManufacturingOrderPage() {
                   <tr>
                     {[0, 1, 2].map((col) => (
                       <td key={col}>
-                        <SelectOrInput
+                        <input
                           aria-label={`Referencia de columna ${col + 1}`}
                           value={table.references?.[col] ?? ''}
-                          options={options.references}
                           onChange={(event) =>
                             updateSize('references', col, event.target.value)
                           }
@@ -667,10 +641,9 @@ export default function ManufacturingOrderPage() {
                       <th>{size}</th>
                       {[0, 1, 2].map((col) => (
                         <td key={col}>
-                          <SelectOrInput
+                          <input
                             aria-label={`Referencia ${col + 1}, talla ${size}`}
                             value={table[size]?.[col] || ''}
-                            options={options.references}
                             onChange={(e) =>
                               updateSize(size, col, e.target.value)
                             }
@@ -684,20 +657,18 @@ export default function ManufacturingOrderPage() {
               <div className="of-notes">
                 <label>
                   OBSERVACIONES:
-                  <SelectOrTextarea
+                  <textarea
                     name="observations"
                     value={data.observations}
                     onChange={change}
-                    options={options.observations}
                   />
                 </label>
                 <label>
                   MARCAJE:
-                  <SelectOrTextarea
+                  <textarea
                     name="markingNotes"
                     value={data.markingNotes}
                     onChange={change}
-                    options={options.markingNotes}
                   />
                 </label>
               </div>
@@ -713,13 +684,12 @@ function Field(props: {
   name: string;
   value: string;
   type?: string;
-  options?: string[];
   onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
 }) {
   return (
     <label className="of-field">
       <span>{props.label}</span>
-      <SelectOrInput {...props} />
+      <input name={props.name} type={props.type} value={props.value} onChange={props.onChange} />
     </label>
   );
 }
@@ -728,13 +698,11 @@ function Phase({
   fields,
   data,
   change,
-  options,
 }: {
   title: string;
   fields: string[][];
   data: Data;
   change: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
-  options: Options;
 }) {
   return (
     <div className="of-phase">
@@ -742,65 +710,14 @@ function Phase({
       {fields.map(([label, name, type]) => (
         <label key={name}>
           <span>{label}</span>
-          <SelectOrInput
+          <input
             name={name}
             type={type}
             value={data[name]}
             onChange={change}
-            options={options[name]}
           />
         </label>
       ))}
     </div>
   );
-}
-
-function SelectOrInput(props: {
-  name?: string;
-  value: string;
-  type?: string;
-  options?: string[];
-  'aria-label'?: string;
-  onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
-}) {
-  const { options, type, ...controlProps } = props;
-  if (type !== 'date' && options !== undefined) {
-    return (
-      <select {...controlProps}>
-        <option value="">
-          {options.length ? 'Seleccionar…' : 'Sin opciones en Monday'}
-        </option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    );
-  }
-  return <input {...controlProps} type={type} />;
-}
-
-function SelectOrTextarea(props: {
-  name: string;
-  value: string;
-  options?: string[];
-  onChange: (e: ChangeEvent<HTMLTextAreaElement | HTMLSelectElement>) => void;
-}) {
-  const { options, ...controlProps } = props;
-  if (options !== undefined) {
-    return (
-      <select {...controlProps}>
-        <option value="">
-          {options.length ? 'Seleccionar…' : 'Sin opciones en Monday'}
-        </option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    );
-  }
-  return <textarea {...controlProps} />;
 }
