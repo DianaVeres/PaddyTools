@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { Bot, CornerDownLeft, FileCode2, ShieldCheck, Sparkles } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
@@ -24,7 +24,7 @@ export function AiAgent({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
 
-  async function submit(event: FormEvent) {
+  async function submit(event: { preventDefault(): void }) {
     event.preventDefault();
     const question = prompt.trim();
     if (!question || working) return;
