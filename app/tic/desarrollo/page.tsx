@@ -1,5 +1,8 @@
 'use client';
 
+// MAPA: esta es la pantalla principal de TIC → Desarrollo. Consulta README.md
+// en esta misma carpeta antes de buscar el agente, GitHub o publicaciones.
+
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
