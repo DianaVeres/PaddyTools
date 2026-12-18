@@ -1,5 +1,7 @@
 'use client';
 
+// MAPA TIC: portada del área técnica y enlaces a Permisos, Base de datos y Desarrollo.
+
 import Link from 'next/link';
 
 import { ArrowLeft, Code2, Database, ShieldCheck } from 'lucide-react';
