@@ -1,6 +1,12 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de colegios.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { wooFetch } from '@/lib/woocommerce';
+/** Consulta y devuelve datos de colegios tras validar la solicitud y los permisos. */
 export async function GET() {
   const config = env as unknown as Record<string, string>;
   try {

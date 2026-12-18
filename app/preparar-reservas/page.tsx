@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de preparar reservas.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PreparationNavigation, registerCatalogPreparationScan, PreparationProduct, PreparationScanner, PreparationScanAlert } from '@/components/order-preparation/preparation-products';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
@@ -23,6 +29,7 @@ const TIMER_KEY = 'preparar-reservas';
 const panel = 'grid min-w-0 gap-3 rounded-xl border bg-white p-3';
 const emptyGroup: Reservation[] = [];
 
+/** Renderiza la pantalla principal de preparar reservas y coordina sus interacciones. */
 export default function PrepareReservationsPage() {
   const [rows, setRows] = useState<Reservation[] | null>(null);
   const [filter, setFilter] = useState('');

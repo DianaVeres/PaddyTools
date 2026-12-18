@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 // MAPA TIC: interfaz de usuarios y permisos. Las escrituras se realizan mediante
 // app/api/tic/users/route.ts y app/api/tic/store-operators/route.ts.
 
@@ -29,6 +35,7 @@ async function changeUser(method: 'POST' | 'PATCH', payload: object, failureMess
   return { user: data.user, activationUrl: data.activationUrl };
 }
 
+/** Renderiza la pantalla principal de administración TIC y coordina sus interacciones. */
 export default function TicPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);

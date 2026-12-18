@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de errores de calidad.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
@@ -14,6 +19,7 @@ const date = (value: string | null) => value?.slice(0, 10) || '';
 const sameWorker = (value: string, worker: string) =>
   value.trim().toLowerCase() === worker;
 
+/** Consulta y devuelve datos de errores de calidad tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -75,6 +81,7 @@ export async function GET(request: NextRequest) {
   );
 }
 
+/** Crea o ejecuta datos de errores de calidad tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const reporter = await getSessionUser(request);
   if (!reporter)
@@ -127,6 +134,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/** Actualiza parcialmente datos de errores de calidad tras validar la solicitud y los permisos. */
 export async function PATCH(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -148,6 +156,7 @@ export async function PATCH(request: NextRequest) {
   return NextResponse.json({ updated: true });
 }
 
+/** Elimina o desactiva datos de errores de calidad tras validar la solicitud y los permisos. */
 export async function DELETE(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)

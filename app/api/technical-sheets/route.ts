@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de fichas técnicas.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { asc, eq, gt, like, or, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
@@ -11,6 +16,7 @@ import { env } from 'cloudflare:workers';
 
 const searchLimit = 100;
 
+/** Consulta y devuelve datos de fichas técnicas tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)

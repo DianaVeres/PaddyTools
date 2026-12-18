@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de PaddyTools.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, FileText, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -132,6 +138,7 @@ import { ReservationRegistryDialog } from '@/components/dashboard/reservation-re
 import { IncidentRegistryDialog } from '@/components/dashboard/incident-registry-dialog';
 import { ReservationResultDialog } from '@/components/dashboard/reservation-result-dialog';
 
+/** Renderiza la pantalla principal de PaddyTools y coordina sus interacciones. */
 export default function Home() {
   const today = new Date().toLocaleDateString('en-CA');
   const [query, setQuery] = useState('');

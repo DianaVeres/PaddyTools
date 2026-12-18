@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de integración con Monday.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { normalizeReferenceInput } from '@/lib/global-search';
 import { env } from 'cloudflare:workers';
@@ -15,6 +20,7 @@ import {
   removeMondayLabelColumn,
 } from '@/lib/monday-maintenance';
 
+/** Consulta y devuelve datos de integración con Monday tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const token = (env as unknown as Record<string, string>).MONDAY_API_TOKEN;
   if (!token)
@@ -115,6 +121,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Crea o ejecuta datos de integración con Monday tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const token = (env as unknown as Record<string, string>).MONDAY_API_TOKEN;
   if (!token)
@@ -151,6 +158,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/** Sustituye o confirma datos de integración con Monday tras validar la solicitud y los permisos. */
 export async function PUT(request: NextRequest) {
   const token = (env as unknown as Record<string, string>).MONDAY_API_TOKEN;
   if (!token) return NextResponse.json({ error: 'Monday todavía no está configurado.' }, { status: 503 });
@@ -168,6 +176,7 @@ export async function PUT(request: NextRequest) {
   }
 }
 
+/** Elimina o desactiva datos de integración con Monday tras validar la solicitud y los permisos. */
 export async function DELETE(request: NextRequest) {
   if (!isMondayMaintenanceKey(request.headers.get('x-maintenance-key')))
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 });

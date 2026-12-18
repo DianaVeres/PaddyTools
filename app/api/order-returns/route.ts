@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de devoluciones.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
@@ -26,6 +31,7 @@ async function orderIncidents(number: string) {
   return { incidents, pickups: incidents.filter((incident) => incident.pickupSchool && !incident.pickupReceived) };
 }
 
+/** Consulta y devuelve datos de devoluciones tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('detalle') || !user.permissions.includes('pedidos'))
@@ -63,6 +69,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Crea o ejecuta datos de devoluciones tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('detalle') || !user.permissions.includes('pedidos'))
@@ -162,6 +169,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/** Elimina o desactiva datos de devoluciones tras validar la solicitud y los permisos. */
 export async function DELETE(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('detalle') || !user.permissions.includes('pedidos'))

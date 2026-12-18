@@ -1,8 +1,15 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de login.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { FormEvent, useState } from 'react';
 import { LockKeyhole, Mail } from 'lucide-react';
 
+/** Renderiza la pantalla principal de login y coordina sus interacciones. */
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

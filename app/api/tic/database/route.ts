@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 // MAPA TIC: catálogo y consola de bases de datos. Mantén separadas las operaciones
 // de lectura y escritura, valida siempre la base elegida y evita SQL sin límites.
 import { NextRequest, NextResponse } from 'next/server';
@@ -20,6 +25,7 @@ function selectDatabase(key: string | null) {
   };
 }
 
+/** Consulta y devuelve datos de administración TIC tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!isPermissionsAdmin(user?.email))
@@ -96,6 +102,7 @@ export async function GET(request: NextRequest) {
 const FORBIDDEN_SQL =
   /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|TRUNCATE|ATTACH|DETACH|PRAGMA|VACUUM|REINDEX|ANALYZE)\b/i;
 
+/** Crea o ejecuta datos de administración TIC tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!isPermissionsAdmin(user?.email))

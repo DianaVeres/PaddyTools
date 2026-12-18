@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de devoluciones.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import type { ReactNode } from 'react';
 
 const returnViews = [
@@ -5,6 +10,7 @@ const returnViews = [
   { id: 'received', href: '/gestionar-devoluciones/recibidas', label: 'Devoluciones recibidas' },
 ] as const;
 
+/** Expone ReturnsNavigation para reutilizar esta responsabilidad de devoluciones en otros módulos. */
 export function ReturnsNavigation({ current, children }: {
   current: (typeof returnViews)[number]['id'];
   children?: ReactNode;

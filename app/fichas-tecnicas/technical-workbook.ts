@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de fichas técnicas.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import ExcelJS from 'exceljs';
 
 function readDataUrl(blob: Blob): Promise<string> {

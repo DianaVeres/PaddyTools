@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de gestionar devoluciones / recibidas.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +20,7 @@ type ReceivedReturn = {
 const defaultFilters = { from: '', to: '', status: 'ko', query: '' };
 const receivedDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeZone: 'Europe/Madrid' });
 
+/** Renderiza la pantalla principal de gestionar devoluciones / recibidas y coordina sus interacciones. */
 export default function ReceivedReturnsPage() {
   const [draft, setDraft] = useState(defaultFilters);
   const [filters, setFilters] = useState(defaultFilters);

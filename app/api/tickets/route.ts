@@ -1,7 +1,13 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { normalizeTicketNumber, parseTicketItems } from '@/lib/store-ticket';
 
+/** Consulta y devuelve datos de administración TIC tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const number = normalizeTicketNumber(
     request.nextUrl.searchParams.get('number'),
@@ -34,6 +40,7 @@ export async function GET(request: NextRequest) {
   });
 }
 
+/** Crea o ejecuta datos de administración TIC tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const config = env as unknown as Record<string, string>;
   const auth = request.headers.get('authorization');

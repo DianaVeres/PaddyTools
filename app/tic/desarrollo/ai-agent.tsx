@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 // MAPA: interfaz del agente IA. La llamada segura al modelo está en
 // app/api/tic/agent/route.ts; aplicar aquí solo modifica el editor local.
 
@@ -8,6 +14,7 @@ import { Bot, CornerDownLeft, FileCode2, ShieldCheck, Sparkles } from 'lucide-re
 
 type Message = { role: 'user' | 'assistant'; content: string };
 
+/** Expone AiAgent para reutilizar esta responsabilidad de administración TIC en otros módulos. */
 export function AiAgent({
   branch,
   path,

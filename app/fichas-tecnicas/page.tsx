@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de fichas tecnicas.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ClipboardList, Download, FileImage, Printer, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -143,6 +149,7 @@ function getWorkbookFicha(sheet: TechnicalSheet) {
   return { code: sheet.code, season: sheet.season, rows, imageNames: getSheetImages(sheet) };
 }
 
+/** Renderiza la pantalla principal de fichas tecnicas y coordina sus interacciones. */
 export default function TechnicalSheetsPage() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SheetSummary[]>([]);

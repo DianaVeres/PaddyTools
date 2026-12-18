@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de inventarios.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Boxes, CheckCircle2, Download, Minus, Plus, ScanLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -43,6 +49,7 @@ async function json<T>(response: Response) {
   return data;
 }
 
+/** Renderiza la pantalla principal de inventarios y coordina sus interacciones. */
 export default function InventoriesPage() {
   const today = new Date().toISOString().slice(0, 10);
   const [sessions, setSessions] = useState<InventorySession[]>([]);

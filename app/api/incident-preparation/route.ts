@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / incident preparation.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { env } from 'cloudflare:workers';
 import { recordPreparedDispatch } from '@/lib/prepared-dispatch-history';
 import { sessionActor } from '@/lib/session-operator';
@@ -10,6 +15,7 @@ import { validatedShipmentItems } from '@/lib/incident-preparation';
 import { listIncidents } from '@/lib/incident-query';
 import { prepareCatalogBarcode } from '@/lib/preparation-barcode';
 
+/** Consulta y devuelve datos de api / incident preparation tras validar la solicitud y los permisos. */
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('incidencias'))
@@ -23,6 +29,7 @@ export async function GET(request: Request) {
   }
 }
 
+/** Crea o ejecuta datos de api / incident preparation tras validar la solicitud y los permisos. */
 export async function POST(request: Request) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('incidencias'))

@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / order preparation / pickup.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { env } from 'cloudflare:workers';
 import { and, eq, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
@@ -13,6 +18,7 @@ import { wooFetch, wooResponseJson } from '@/lib/woocommerce';
 
 const error = (message: string, status: number) => NextResponse.json({ error: message }, { status });
 
+/** Crea o ejecuta datos de api / order preparation / pickup tras validar la solicitud y los permisos. */
 export async function POST(request: Request) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('pedidos'))

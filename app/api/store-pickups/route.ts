@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / store pickups.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { env } from 'cloudflare:workers';
 import { eq, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
@@ -41,6 +46,7 @@ async function loadWooPickups() {
   }));
 }
 
+/** Consulta y devuelve datos de api / store pickups tras validar la solicitud y los permisos. */
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
   if (!user || !Object.values(storePickupPermissions).some((permission) => user.permissions.includes(permission)))
@@ -108,6 +114,7 @@ export async function GET(request: Request) {
   }
 }
 
+/** Actualiza parcialmente datos de api / store pickups tras validar la solicitud y los permisos. */
 export async function PATCH(request: Request) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('reservas'))
@@ -162,6 +169,7 @@ export async function PATCH(request: Request) {
   }
 }
 
+/** Crea o ejecuta datos de api / store pickups tras validar la solicitud y los permisos. */
 export async function POST(request: Request) {
   const user = await getSessionUser(request);
   if (!user) return error('Debes iniciar sesión.', 401);

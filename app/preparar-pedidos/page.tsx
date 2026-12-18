@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de preparar pedidos.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import {
   FormEvent,
   useEffect,
@@ -96,6 +102,7 @@ async function responseJson<T>(response: Response) {
   return data;
 }
 
+/** Renderiza la pantalla principal de preparar pedidos y coordina sus interacciones. */
 export default function PrepararPedidosPage() {
   const [reference, setReference] = useState('');
   const [headerExpanded, setHeaderExpanded] = useState(false);

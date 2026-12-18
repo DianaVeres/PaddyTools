@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de indicadores KPI.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { buildKpiSnapshot } from '@/lib/kpi-service';
 import { getSessionUser } from '@/lib/auth';
@@ -5,6 +10,7 @@ import { getSessionUser } from '@/lib/auth';
 const validDate = (value: string | null) =>
   value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
 
+/** Consulta y devuelve datos de indicadores KPI tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)

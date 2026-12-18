@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de indicadores KPI.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { FormEvent, useEffect, useState } from 'react';
 import { ArrowLeft, BarChart3, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -28,6 +34,7 @@ const initialDates = () => {
   };
 };
 
+/** Renderiza la pantalla principal de indicadores KPI y coordina sus interacciones. */
 export default function KpisPage() {
   const [dates, setDates] = useState(initialDates);
   const [data, setData] = useState<KpiSnapshot | null>(null);

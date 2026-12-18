@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 // MAPA TIC: revisión de diferencias, controles de pruebas, publicación e historial.
 // No debilites las confirmaciones ni las comprobaciones previas a producción.
 import { useEffect, useState } from 'react';
@@ -102,6 +108,7 @@ function Deployment({ sha }: { sha: string }) {
   );
 }
 
+/** Expone Releases para reutilizar esta responsabilidad de administración TIC en otros módulos. */
 export function Releases({
   branch,
   disabled,

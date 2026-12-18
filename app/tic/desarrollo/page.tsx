@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 // MAPA: esta es la pantalla principal de TIC → Desarrollo. Consulta README.md
 // en esta misma carpeta antes de buscar el agente, GitHub o publicaciones.
 
@@ -34,6 +40,7 @@ type Hub = {
   }[];
 };
 
+/** Renderiza la pantalla principal de administración TIC y coordina sus interacciones. */
 export default function DevelopmentPage() {
   const [hub, setHub] = useState<Hub | null>(null);
   const [branch, setBranch] = useState('codex/cambio-tic');

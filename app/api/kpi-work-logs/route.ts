@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / kpi work logs.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, gte, lte } from 'drizzle-orm';
 import { getDb } from '@/db';
@@ -7,6 +12,7 @@ import { sessionActor } from '@/lib/session-operator';
 import { canDeleteIncidents, canManageMaintenance } from '@/lib/permissions';
 import { validateKpiWorkLog } from '@/lib/kpi-work-log';
 
+/** Consulta y devuelve datos de api / kpi work logs tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -27,6 +33,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ logs: rows });
 }
 
+/** Crea o ejecuta datos de api / kpi work logs tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -65,6 +72,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/** Elimina o desactiva datos de api / kpi work logs tras validar la solicitud y los permisos. */
 export async function DELETE(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)

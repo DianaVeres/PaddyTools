@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de inventarios.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
@@ -44,6 +49,7 @@ async function sessionWithItems(id: string) {
   return { ...session, items, stmStockImportedAt: reference?.importedAt ?? null };
 }
 
+/** Consulta y devuelve datos de inventarios tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -62,6 +68,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ sessions });
 }
 
+/** Crea o ejecuta datos de inventarios tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -139,6 +146,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ error: 'Acción no reconocida.' }, { status: 400 });
 }
 
+/** Actualiza parcialmente datos de inventarios tras validar la solicitud y los permisos. */
 export async function PATCH(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)

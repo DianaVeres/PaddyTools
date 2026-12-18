@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de fabricación.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { env } from 'cloudflare:workers';
@@ -513,6 +518,7 @@ async function syncMonday(
   return item.id;
 }
 
+/** Consulta y devuelve datos de fabricación tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -592,6 +598,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ orders: rows.map((row) => ({ ...row, data: JSON.parse(row.payload) })) });
 }
 
+/** Crea o ejecuta datos de fabricación tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user) return NextResponse.json({ error: 'No autorizado.' }, { status: 401 });

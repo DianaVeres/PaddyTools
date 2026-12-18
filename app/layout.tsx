@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de PaddyTools.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
@@ -12,6 +17,7 @@ export const metadata: Metadata = {
   description: 'Consulta centralizada de pedidos, reservas, prendas especiales, incidencias y tickets.',
 };
 
+/** Renderiza la pantalla principal de PaddyTools y coordina sus interacciones. */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="es"><body className={`${geistSans.variable} ${geistMono.variable}`}><StoreOperatorSelector />{children}<KpiTimer /></body></html>;
 }

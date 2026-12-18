@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de orden fabricacion.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { isManufacturingOrderNumber, manufacturingCaptureFilename } from '@/lib/manufacturing-order-number';
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -225,6 +231,7 @@ function wrap(
   c.fillText(line, x, y);
 }
 
+/** Renderiza la pantalla principal de orden fabricacion y coordina sus interacciones. */
 export default function ManufacturingOrderPage() {
   const [tab, setTab] = useState<'new' | 'archive'>('new');
   const [data, setData] = useState<Data>(empty);

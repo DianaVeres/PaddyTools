@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de preparar pedidos / registro.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,6 +26,7 @@ const statuses: Record<string, string> = {
   'manual-reservation': 'Reserva pendiente de revisión',
 };
 
+/** Renderiza la pantalla principal de preparar pedidos / registro y coordina sus interacciones. */
 export default function PreparedOrdersHistory() {
   const [draft, setDraft] = useState(empty);
   const [filters, setFilters] = useState(empty);

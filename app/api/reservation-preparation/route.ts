@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de reservas.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { markMondayReservationPrepared, mondayReservationDelivery } from '@/lib/monday-reservation-delivery';
 import { prepareCatalogBarcode } from '@/lib/preparation-barcode';
 import { env } from 'cloudflare:workers';
@@ -9,6 +14,7 @@ import { getSessionUser } from '@/lib/auth';
 import { lookupMondayRecords } from '@/lib/monday-lookup';
 import { canPrepareReservation, isDeliveredReservation, isStorePickupReservation, reservationPendingUnits, reservationReference } from '@/lib/reservation-preparation';
 
+/** Consulta y devuelve datos de reservas tras validar la solicitud y los permisos. */
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('reservas'))
@@ -20,6 +26,7 @@ export async function GET(request: Request) {
   return prepareCatalogBarcode(params.get('barcode'));
 }
 
+/** Crea o ejecuta datos de reservas tras validar la solicitud y los permisos. */
 export async function POST(request: Request) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('reservas'))
