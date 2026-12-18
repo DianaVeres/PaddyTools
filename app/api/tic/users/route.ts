@@ -1,3 +1,5 @@
+// MAPA TIC: altas, bajas, activación y permisos de usuarios de PaddyTools.
+// La cuenta de Administración y las comprobaciones de autorización son invariantes.
 import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
 import {
