@@ -1,5 +1,8 @@
 'use client';
 
+// MAPA TIC: interfaz de usuarios y permisos. Las escrituras se realizan mediante
+// app/api/tic/users/route.ts y app/api/tic/store-operators/route.ts.
+
 import Link from 'next/link';
 
 import { StoreOperatorsAdmin } from '@/components/store-operators-admin';
