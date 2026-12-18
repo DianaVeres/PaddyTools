@@ -1,3 +1,5 @@
+/* MAPA TIC: estilos compartidos. Secciones: .tic-* (permisos/portada),
+   .db-* (bases de datos), .dev-* y .ai-* (desarrollo y agente IA). */
 .tic-page {
   min-height: 100vh;
   background: #f7f4f5;

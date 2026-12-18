@@ -1,5 +1,8 @@
 'use client';
 
+// MAPA: interfaz del agente IA. La llamada segura al modelo está en
+// app/api/tic/agent/route.ts; aplicar aquí solo modifica el editor local.
+
 import { useState } from 'react';
 import { Bot, CornerDownLeft, FileCode2, ShieldCheck, Sparkles } from 'lucide-react';
 

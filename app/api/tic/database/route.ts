@@ -1,3 +1,5 @@
+// MAPA TIC: catálogo y consola de bases de datos. Mantén separadas las operaciones
+// de lectura y escritura, valida siempre la base elegida y evita SQL sin límites.
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { getSessionUser } from '@/lib/auth';

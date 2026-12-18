@@ -1,4 +1,7 @@
 'use client';
+
+// MAPA TIC: revisión de diferencias, controles de pruebas, publicación e historial.
+// No debilites las confirmaciones ni las comprobaciones previas a producción.
 import { useEffect, useState } from 'react';
 import { History, GitCompare, ExternalLink, CloudUpload } from 'lucide-react';
 

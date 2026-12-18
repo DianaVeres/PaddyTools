@@ -1,3 +1,5 @@
+// MAPA TIC: administración del personal que puede operar en tienda. Toda alta,
+// baja o modificación debe conservar la validación de Administración y auditoría.
 import { NextResponse } from 'next/server';
 import { createStoreOperator, getSessionUser, listStoreOperators } from '@/lib/auth';
 import { isPermissionsAdmin } from '@/lib/module-permissions';

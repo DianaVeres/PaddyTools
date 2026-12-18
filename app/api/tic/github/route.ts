@@ -1,3 +1,5 @@
+// MAPA TIC: todas las operaciones de repositorio (archivos, ramas, pruebas,
+// revisiones, publicación e historial) pasan por esta API protegida.
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { getSessionUser } from '@/lib/auth';

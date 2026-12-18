@@ -1,5 +1,8 @@
 'use client';
 
+// MAPA TIC: pantalla para explorar bases y ejecutar consultas controladas.
+// Su backend está en app/api/tic/database/route.ts.
+
 import Link from 'next/link';
 
 import { useEffect, useState } from 'react';
