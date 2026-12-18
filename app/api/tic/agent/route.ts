@@ -1,3 +1,5 @@
+// MAPA TIC: backend seguro del agente IA. Valida Administración, limita el
+// contexto y llama a OpenAI. Nunca debe escribir directamente en GitHub.
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { getSessionUser } from '@/lib/auth';
