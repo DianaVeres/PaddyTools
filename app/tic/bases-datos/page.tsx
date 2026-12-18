@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 // MAPA TIC: pantalla para explorar bases y ejecutar consultas controladas.
 // Su backend está en app/api/tic/database/route.ts.
 
@@ -49,6 +55,7 @@ type QueryData = {
   error?: string;
 };
 
+/** Renderiza la pantalla principal de administración TIC y coordina sus interacciones. */
 export default function TicDatabasePage() {
   const [meta, setMeta] = useState<Data>({});
   const [data, setData] = useState<Data>({});

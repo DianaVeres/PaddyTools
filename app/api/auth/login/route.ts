@@ -1,6 +1,12 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de autenticación.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextResponse } from 'next/server';
 import { createSession, findUser, sessionCookie, verifyPassword } from '@/lib/auth';
 
+/** Crea o ejecuta datos de autenticación tras validar la solicitud y los permisos. */
 export async function POST(request: Request) {
   try {
     const body = await request.json() as { email?: string; password?: string };

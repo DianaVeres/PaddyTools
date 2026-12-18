@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de incidencias / preparar.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PreparationNavigation, registerCatalogPreparationScan, PreparationProduct, PreparationScanner, PreparationScanAlert } from '@/components/order-preparation/preparation-products';
 import { BarcodeCameraScanner } from '@/components/order-preparation/barcode-camera-scanner';
@@ -18,6 +24,7 @@ import '../../preparar-pedidos/preparar-pedidos.css';
 const timerKey = 'preparar-envio-incidencias';
 const panel = 'grid min-w-0 gap-3 rounded-xl border bg-white p-3';
 
+/** Renderiza la pantalla principal de incidencias / preparar y coordina sus interacciones. */
 export default function PrepareIncidentsPage() {
   const [rows, setRows] = useState<IncidentRecord[]>([]);
   const [filter, setFilter] = useState('');

@@ -1,7 +1,13 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de registros.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/db';
 import { records } from '@/db/schema';
 
+/** Crea o ejecuta datos de registros tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const body = await request.json() as Record<string, unknown>;
   const type = body.type === 'reserva' ? 'reserva' : body.type === 'incidencia' ? 'incidencia' : null;

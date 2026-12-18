@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / order notes.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { and, desc, eq, isNull, or } from 'drizzle-orm';
@@ -11,6 +16,7 @@ import {
   normalizeOrderNoteReference,
 } from '@/lib/order-note';
 
+/** Consulta y devuelve datos de api / order notes tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const sessionUser = await getSessionUser(request);
   if (!sessionUser) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
@@ -26,6 +32,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Elimina o desactiva datos de api / order notes tras validar la solicitud y los permisos. */
 export async function DELETE(request: NextRequest) {
   try {
     const sessionUser = await getSessionUser(request);
@@ -53,6 +60,7 @@ export async function DELETE(request: NextRequest) {
   }
 }
 
+/** Crea o ejecuta datos de api / order notes tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   try {
     const sessionUser = await getSessionUser(request);

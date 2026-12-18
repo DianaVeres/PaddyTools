@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de gestionar devoluciones.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { ReturnsNavigation } from './returns-navigation';
 import { useRef, useState } from 'react';
 import { ScanBarcode } from 'lucide-react';
@@ -33,6 +39,7 @@ type OrderResult = {
 };
 type Receipt = { itemId: number; kind: 'return' | 'incident'; pickupId: string; operationId: string; quantity: number; description: string; shippingRequired: boolean };
 
+/** Renderiza la pantalla principal de gestionar devoluciones y coordina sus interacciones. */
 export default function ReturnsPage() {
   const input = useRef<HTMLInputElement>(null);
   const [reference, setReference] = useState('');

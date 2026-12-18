@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / return attended.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { wooFetch, wooIsConfigured, wooResponseJson } from '@/lib/woocommerce';
@@ -16,6 +21,7 @@ const isReturnAttendedKey = (key: string) => {
   return normalized.includes('devolucion') && normalized.includes('atendida');
 };
 
+/** Crea o ejecuta datos de api / return attended tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const config = env as unknown as Record<string, string>;
   if (!wooIsConfigured(config))

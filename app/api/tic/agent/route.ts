@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 // MAPA TIC: backend seguro del agente IA. Valida Administración, limita el
 // contexto y llama a OpenAI. Nunca debe escribir directamente en GitHub.
 import { NextRequest, NextResponse } from 'next/server';
@@ -39,6 +44,7 @@ function outputText(result: OpenAIResponse) {
   );
 }
 
+/** Crea o ejecuta datos de administración TIC tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!isPermissionsAdmin(user?.email))

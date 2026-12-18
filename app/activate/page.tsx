@@ -1,8 +1,15 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de activación de cuentas.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { FormEvent, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 
+/** Renderiza la pantalla principal de activación de cuentas y coordina sus interacciones. */
 export default function ActivatePage() {
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');

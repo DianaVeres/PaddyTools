@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de packing lists.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 // Pantalla completa de PackingList. Se ejecuta en el navegador porque utiliza
 // estado de React, impresión, portapapeles, voz y llamadas a las APIs.
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -176,6 +182,7 @@ function isStandaloneWebApp() {
 
 // Componente principal: controla las vistas, el formulario, las consultas a
 // WooCommerce/Monday/Incidencias, el archivo y la impresión.
+/** Renderiza la pantalla principal de packing lists y coordina sus interacciones. */
 export default function Home() {
   const now = new Date();
   // Estado de navegación y formulario de creación.

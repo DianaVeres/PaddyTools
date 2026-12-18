@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / order preparation.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { env } from 'cloudflare:workers';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -63,6 +68,7 @@ async function saveCustomerOrderNote(orderId: number, config: Record<string, str
     throw new Error(`WooCommerce no pudo guardar la nota al cliente (${saved.status}).`);
 }
 
+/** Consulta y devuelve datos de api / order preparation tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -132,6 +138,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Crea o ejecuta datos de api / order preparation tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -272,6 +279,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/** Sustituye o confirma datos de api / order preparation tras validar la solicitud y los permisos. */
 export async function PUT(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -382,6 +390,7 @@ export async function PUT(request: NextRequest) {
   }
 }
 
+/** Actualiza parcialmente datos de api / order preparation tras validar la solicitud y los permisos. */
 export async function PATCH(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user?.permissions.includes('pedidos'))
@@ -406,6 +415,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+/** Elimina o desactiva datos de api / order preparation tras validar la solicitud y los permisos. */
 export async function DELETE(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)

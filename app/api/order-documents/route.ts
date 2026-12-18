@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / order documents.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { getSessionUser } from '@/lib/auth';
@@ -67,6 +72,7 @@ async function validatedPdfStream(response: Response) {
   });
 }
 
+/** Consulta y devuelve datos de api / order documents tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const sessionUser = await getSessionUser(request);
   if (!sessionUser)

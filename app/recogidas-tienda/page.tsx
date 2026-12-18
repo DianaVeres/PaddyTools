@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de recogidas tienda.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { useEffect, useMemo, useState } from 'react';
 import { StorePickupDialog } from '@/components/order-preparation/store-pickup-dialog';
 import { Button } from '@/components/ui/button';
@@ -12,6 +18,7 @@ type Pickup = { id: string; orderNumber: string; customerName: string; details: 
     { kind: 'reserva'; needsMondaySync?: boolean; canUndoPreparation?: boolean; undoPending?: boolean } | { kind: 'incidencia' });
 const labels = { pedido: 'Pedido', reserva: 'Reserva', incidencia: 'Incidencia' };
 
+/** Renderiza la pantalla principal de recogidas tienda y coordina sus interacciones. */
 export default function StorePickupsPage() {
   const [rows, setRows] = useState<Pickup[]>([]);
   const [selected, setSelected] = useState<Pickup | null>(null);

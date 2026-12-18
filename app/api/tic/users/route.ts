@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 // MAPA TIC: altas, bajas, activación y permisos de usuarios de PaddyTools.
 // La cuenta de Administración y las comprobaciones de autorización son invariantes.
 import { env } from 'cloudflare:workers';
@@ -46,6 +51,7 @@ function cleanPermissions(value: unknown): AppPermission[] {
     : [];
 }
 
+/** Consulta y devuelve datos de administración TIC tras validar la solicitud y los permisos. */
 export async function GET(request: Request) {
   if (!await requireAdmin(request)) return NextResponse.json({ error: 'No autorizado.' }, { status: 403 });
   const result = await env.DB.prepare(
@@ -54,6 +60,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ users: result.results.map(serializeUser) });
 }
 
+/** Crea o ejecuta datos de administración TIC tras validar la solicitud y los permisos. */
 export async function POST(request: Request) {
   if (!await requireAdmin(request)) return NextResponse.json({ error: 'No autorizado.' }, { status: 403 });
   const body = await request.json() as { email?: string; displayName?: string; permissions?: unknown };
@@ -80,6 +87,7 @@ export async function POST(request: Request) {
   }, { status: 201 });
 }
 
+/** Actualiza parcialmente datos de administración TIC tras validar la solicitud y los permisos. */
 export async function PATCH(request: Request) {
   if (!await requireAdmin(request)) return NextResponse.json({ error: 'No autorizado.' }, { status: 403 });
   const body = await request.json() as { email?: string; displayName?: string; permissions?: unknown; active?: boolean; newActivationLink?: boolean };

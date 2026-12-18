@@ -1,5 +1,11 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de seleccionar personal.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { StoreOperatorSelector } from '@/components/store-operator-selector';
 
+/** Renderiza la pantalla principal de seleccionar personal y coordina sus interacciones. */
 export default function ChooseStoreOperatorPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 p-4">

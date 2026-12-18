@@ -1,6 +1,12 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de activación de cuentas.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextResponse } from 'next/server';
 import { activateUser, createSession, sessionCookie } from '@/lib/auth';
 
+/** Crea o ejecuta datos de activación de cuentas tras validar la solicitud y los permisos. */
 export async function POST(request: Request) {
   try {
     // El cliente envía JSON: { token: "...", password: "..." }.

@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 // MAPA TIC: todas las operaciones de repositorio (archivos, ramas, pruebas,
 // revisiones, publicación e historial) pasan por esta API protegida.
 import { NextRequest, NextResponse } from 'next/server';
@@ -354,6 +359,7 @@ async function restore(body: Record<string, unknown>) {
   return { branch };
 }
 
+/** Consulta y devuelve datos de administración TIC tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   if (!(await authorized(request)))
     return NextResponse.json({ error: 'Acceso restringido.' }, { status: 403 });
@@ -440,6 +446,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Crea o ejecuta datos de administración TIC tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   if (!(await authorized(request)))
     return NextResponse.json({ error: 'Acceso restringido.' }, { status: 403 });

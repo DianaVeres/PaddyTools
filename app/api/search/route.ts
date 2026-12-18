@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de búsqueda global.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { wooIsConfigured } from '@/lib/woocommerce';
@@ -7,6 +12,7 @@ import {
   wooStatusLabels,
 } from '@/lib/woo-order-detail';
 
+/** Consulta y devuelve datos de búsqueda global tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const supplied = request.nextUrl.searchParams
     .get('number')

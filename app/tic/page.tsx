@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de administración TIC.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 // MAPA TIC: portada del área técnica y enlaces a Permisos, Base de datos y Desarrollo.
 
 import Link from 'next/link';
@@ -7,6 +13,7 @@ import Link from 'next/link';
 import { ArrowLeft, Code2, Database, ShieldCheck } from 'lucide-react';
 import './tic.css';
 
+/** Renderiza la pantalla principal de administración TIC y coordina sus interacciones. */
 export default function TicHomePage() {
   return (
     <main className="tic-home">

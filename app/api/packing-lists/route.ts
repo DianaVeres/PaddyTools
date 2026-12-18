@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de packing lists.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { getPackingDb } from '@/db';
@@ -12,6 +17,7 @@ import {
   validatePackingListInput,
 } from '@/lib/packing-list-store';
 
+/** Consulta y devuelve datos de packing lists tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const order = request.nextUrl.searchParams.get('order');
   if (order)
@@ -40,6 +46,7 @@ export async function GET(request: NextRequest) {
   });
 }
 
+/** Crea o ejecuta datos de packing lists tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const input = validatePackingListInput(await request.json());
   if (!input.valid)
@@ -67,6 +74,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ id }, { status: 201 });
 }
 
+/** Sustituye o confirma datos de packing lists tras validar la solicitud y los permisos. */
 export async function PUT(request: NextRequest) {
   const id = request.nextUrl.searchParams.get('id')?.trim();
   const input = validatePackingListInput(await request.json());
@@ -109,6 +117,7 @@ export async function PUT(request: NextRequest) {
   return NextResponse.json({ id });
 }
 
+/** Elimina o desactiva datos de packing lists tras validar la solicitud y los permisos. */
 export async function DELETE(request: NextRequest) {
   const id = request.nextUrl.searchParams.get('id')?.trim();
   if (!id)

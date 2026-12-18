@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de maestros fabricacion.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { ChangeEvent, useEffect, useState } from 'react';
 import { ArrowLeft, Pencil, Plus, Save } from 'lucide-react';
 import './maestros-fabricacion.css';
@@ -48,6 +54,7 @@ const fields: Array<[keyof Garment, string]> = [
   ['markingNotes', 'MARCAJE'],
 ];
 
+/** Renderiza la pantalla principal de maestros fabricacion y coordina sus interacciones. */
 export default function ManufacturingMasterPage() {
   const [rows, setRows] = useState<Garment[]>([]);
   const [draft, setDraft] = useState<Garment>(blank);

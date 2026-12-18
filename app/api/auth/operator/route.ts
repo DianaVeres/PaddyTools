@@ -1,7 +1,13 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de autenticación.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextResponse } from 'next/server';
 import { getSessionUser, getStoreOperator, listStoreOperators, setStoreOperator } from '@/lib/auth';
 import { STORE_SESSION_EMAIL } from '@/lib/session-operator';
 
+/** Consulta y devuelve datos de autenticación tras validar la solicitud y los permisos. */
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
   if (user?.email !== STORE_SESSION_EMAIL)
@@ -9,6 +15,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ operators: await listStoreOperators(), operator: user.operator ?? null });
 }
 
+/** Sustituye o confirma datos de autenticación tras validar la solicitud y los permisos. */
 export async function PUT(request: Request) {
   const user = await getSessionUser(request);
   if (user?.email !== STORE_SESSION_EMAIL)

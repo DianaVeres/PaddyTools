@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de incidencias.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import {
@@ -6,6 +11,7 @@ import {
   MAX_INCIDENT_IMAGES,
 } from '@/lib/incident-images';
 
+/** Consulta y devuelve datos de incidencias tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   if (!(await getSessionUser(request)))
     return NextResponse.json(
@@ -32,6 +38,7 @@ export async function GET(request: NextRequest) {
   });
 }
 
+/** Crea o ejecuta datos de incidencias tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   if (!(await getSessionUser(request)))
     return NextResponse.json(

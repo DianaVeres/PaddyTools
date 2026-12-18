@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de envíos.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { findPackingListMatches } from '@/lib/packing-list-store';
 
@@ -7,6 +12,7 @@ const normalize = (value: string) =>
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
 
+/** Consulta y devuelve datos de envíos tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get('order') ?? '';
   const reference = normalize(query);

@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de Hotline.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -130,6 +136,7 @@ function useHotlineCollection<T>(resource: 'cases' | 'templates', active: boolea
   return { items, loading, error, refresh: () => setRevision((value) => value + 1) };
 }
 
+/** Renderiza la pantalla principal de Hotline y coordina sus interacciones. */
 export default function HotlinePage() {
   const [tab, setTab] = useState('assistant');
   const caseCollection = useHotlineCollection<HotlineCase>('cases', tab === 'registry' || tab === 'analysis');

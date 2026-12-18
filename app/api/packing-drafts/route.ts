@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de packing lists.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
@@ -26,6 +31,7 @@ const normalizedInput = (input: DraftInput) => ({
   boxes: String(input.boxes || '').trim(),
 });
 
+/** Consulta y devuelve datos de packing lists tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -41,6 +47,7 @@ export async function GET(request: NextRequest) {
     ? { ...draft, boxes: remainingPackingBoxes(draft.boxes, packed) } : draft).filter((draft) => draft.boxes) });
 }
 
+/** Crea o ejecuta datos de packing lists tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)
@@ -98,6 +105,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ id, updatedAt: now }, { status: body.id ? 200 : 201 });
 }
 
+/** Elimina o desactiva datos de packing lists tras validar la solicitud y los permisos. */
 export async function DELETE(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)

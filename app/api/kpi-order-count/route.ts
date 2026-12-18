@@ -1,9 +1,15 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / kpi order count.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { env } from 'cloudflare:workers';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { wooIsConfigured } from '@/lib/woocommerce';
 import { countAcceptedPaymentOrders } from '@/lib/woo-initial-status-count';
 
+/** Consulta y devuelve datos de api / kpi order count tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)

@@ -1,7 +1,14 @@
 'use client';
 
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Módulo de interfaz responsable de incidencias.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
+
 import { useEffect, useState } from 'react';
 
+/** Renderiza la pantalla principal de incidencias y coordina sus interacciones. */
 export default function IncidenciasPage() {
   const [frameSource, setFrameSource] = useState('/incidencias-app.html');
   useEffect(() => {

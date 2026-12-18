@@ -1,6 +1,12 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / school products.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from 'cloudflare:workers';
 import { wooFetch } from '@/lib/woocommerce';
+/** Consulta y devuelve datos de api / school products tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const school = request.nextUrl.searchParams.get('school')?.trim();
   if (!school)

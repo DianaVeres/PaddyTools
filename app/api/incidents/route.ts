@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de incidencias.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { canCreateOwnIncidents, canDeleteIncidents } from '@/lib/permissions';
@@ -14,6 +19,7 @@ import {
 } from '@/lib/incident-write';
 import { findIncidents, listIncidents } from '@/lib/incident-query';
 
+/** Consulta y devuelve datos de incidencias tras validar la solicitud y los permisos. */
 export async function GET(request: NextRequest) {
   const scope = request.nextUrl.searchParams.get('scope');
   const id = request.nextUrl.searchParams.get('id')?.trim();
@@ -43,6 +49,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Actualiza parcialmente datos de incidencias tras validar la solicitud y los permisos. */
 export async function PATCH(request: NextRequest) {
   try {
     const user = await getSessionUser(request);
@@ -91,6 +98,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+/** Crea o ejecuta datos de incidencias tras validar la solicitud y los permisos. */
 export async function POST(request: NextRequest) {
   try {
     const incoming = (await request.json()) as Record<string, unknown>;
@@ -125,6 +133,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/** Elimina o desactiva datos de incidencias tras validar la solicitud y los permisos. */
 export async function DELETE(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user)

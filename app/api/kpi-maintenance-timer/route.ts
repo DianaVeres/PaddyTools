@@ -1,3 +1,8 @@
+/**
+ * DOCUMENTACIÓN PADDYTOOLS
+ * Ruta API responsable de api / kpi maintenance timer.
+ * Consulta esta cabecera y los comentarios de las funciones exportadas antes de modificar el archivo.
+ */
 import { NextResponse } from 'next/server';
 import { getSessionUser, sessionTokenHash, sha256 } from '@/lib/auth';
 import { finishMaintenanceTimer, getMaintenanceTimer, startMaintenanceTimer } from '@/lib/kpi-maintenance-timer';
@@ -5,6 +10,7 @@ import { canManageMaintenance } from '@/lib/permissions';
 
 const noCache = { headers: { 'Cache-Control': 'private, no-store' } };
 
+/** Consulta y devuelve datos de api / kpi maintenance timer tras validar la solicitud y los permisos. */
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
   if (!user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
@@ -13,6 +19,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ timer: await getMaintenanceTimer(user.email) }, noCache);
 }
 
+/** Crea o ejecuta datos de api / kpi maintenance timer tras validar la solicitud y los permisos. */
 export async function POST(request: Request) {
   const user = await getSessionUser(request);
   const tokenHash = await sessionTokenHash(request);
