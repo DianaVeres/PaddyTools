@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import '../tic.css';
+import { AiAgent } from './ai-agent';
 import { Releases } from './releases';
 
 type Hub = {
@@ -254,6 +255,13 @@ export default function DevelopmentPage() {
           );
           void load(next);
         }}
+      />
+      <AiAgent
+        branch={branch}
+        path={path}
+        content={content}
+        disabled={busy}
+        apply={(proposal) => setContent(proposal)}
       />
       <section className="dev-workspace">
         <aside>
