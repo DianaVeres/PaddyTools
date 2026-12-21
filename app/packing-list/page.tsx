@@ -158,28 +158,6 @@ async function mapWithConcurrency<Input, Output>(
   return results;
 }
 
-function isAppleMobileDevice() {
-  const navigatorWithPlatform = navigator as Navigator & {
-    platform?: string;
-    maxTouchPoints?: number;
-  };
-  return (
-    /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
-    (navigatorWithPlatform.platform === 'MacIntel' &&
-      (navigatorWithPlatform.maxTouchPoints || 0) > 1)
-  );
-}
-
-function isStandaloneWebApp() {
-  const standaloneNavigator = navigator as Navigator & {
-    standalone?: boolean;
-  };
-  return (
-    standaloneNavigator.standalone === true ||
-    window.matchMedia('(display-mode: standalone)').matches
-  );
-}
-
 // Componente principal: controla las vistas, el formulario, las consultas a
 // WooCommerce/Monday/Incidencias, el archivo y la impresión.
 /** Renderiza la pantalla principal de packing lists y coordina sus interacciones. */
