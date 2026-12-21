@@ -122,10 +122,11 @@ export async function searchWooOrdersByCustomer(
     );
   };
   let matches = orders.filter(matchesQuery);
-  // HPOS puede no indexar nombre o teléfono. En una búsqueda por teléfono,
-  // los resultados de WooCommerce pueden no corresponder al número. Revisamos
-  // hasta 1.000 pedidos recientes y comparamos directamente su facturación.
-  if (!orders.length || (phoneQuery.length >= 5 && !matches.length)) {
+  // HPOS puede no indexar el nombre o el teléfono, y también puede devolver
+  // candidatos parciales que después no coincidan con la facturación. Cuando
+  // no hay ninguna coincidencia válida, revisamos hasta 1.000 pedidos recientes
+  // y comparamos directamente los datos de facturación.
+  if (!matches.length) {
     const first = await wooFetch(`orders?${orderListParams}&page=1`, config);
     const firstOrders = first.ok ? (await first.json()) as SearchableWooOrder[] : [];
     const totalPages = first.headers.get('x-wp-totalpages');
