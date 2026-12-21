@@ -108,7 +108,6 @@
   "app/packing-list/page.tsx next(no-img-element) 3178f6e4ddaacf1fc54e45e8",
   "app/packing-list/page.tsx react(react-compiler) 6bac2299d32f8cffd99aa1dd",
   "app/packing-list/page.tsx react(react-compiler) 6f7acfcc3a1b2126a1fdaebd",
-  "app/packing-list/page.tsx typescript(no-deprecated) 522de96800660c75c698d933",
   "app/packing-list/page.tsx typescript(no-deprecated) a3fb6e519b8a4447919edcf7",
   "app/packing-list/page.tsx unicorn(no-new-array) 80f3c552375eb464c7f1c237",
   "app/page.tsx eslint(no-unused-vars) 047317e9f4163f4afa60c7a4",
