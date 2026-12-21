@@ -21,7 +21,7 @@ type WooCustomer = { id: number };
 const orderListParams = 'status=any&per_page=100&orderby=date&order=desc'
   + '&_fields=id,number,status,currency_symbol,total,date_created,billing.first_name,billing.last_name,billing.email,billing.phone';
 const fallbackPageLimit = 100;
-const fallbackBatchSize = 10;
+const recentPageLimit = 10;
 
 const clean = (value: unknown) =>
   String(value ?? '')
@@ -141,10 +141,10 @@ export async function searchWooOrdersByCustomer(
     for (
       let firstPage = 2;
       !matches.length && firstPage <= pageCount;
-      firstPage += fallbackBatchSize
+      firstPage += recentPageLimit
     ) {
       const lastPage = Math.min(
-        firstPage + fallbackBatchSize - 1,
+        firstPage + recentPageLimit - 1,
         pageCount,
       );
       const pages = await Promise.all(
