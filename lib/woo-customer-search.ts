@@ -20,7 +20,8 @@ type WooCustomer = { id: number };
 
 const orderListParams = 'status=any&per_page=100&orderby=date&order=desc'
   + '&_fields=id,number,status,currency_symbol,total,date_created,billing.first_name,billing.last_name,billing.email,billing.phone';
-const recentPageLimit = 10;
+const fallbackPageLimit = 100;
+const fallbackBatchSize = 10;
 
 const clean = (value: unknown) =>
   String(value ?? '')
@@ -124,25 +125,41 @@ export async function searchWooOrdersByCustomer(
   let matches = orders.filter(matchesQuery);
   // HPOS puede no indexar el nombre o el teléfono, y también puede devolver
   // candidatos parciales que después no coincidan con la facturación. Cuando
-  // no hay ninguna coincidencia válida, revisamos hasta 1.000 pedidos recientes
-  // y comparamos directamente los datos de facturación.
+  // no hay ninguna coincidencia válida, recorremos los pedidos por bloques
+  // hasta encontrarla. El límite evita una consulta sin fin si WooCommerce
+  // devuelve una cabecera de paginación incorrecta.
   if (!matches.length) {
     const first = await wooFetch(`orders?${orderListParams}&page=1`, config);
     const firstOrders = first.ok ? (await first.json()) as SearchableWooOrder[] : [];
+    matches = firstOrders.filter(matchesQuery);
     const totalPages = first.headers.get('x-wp-totalpages');
     const reported = Number(totalPages);
     const pageCount = first.ok && totalPages && Number.isSafeInteger(reported) && reported >= 0
-      ? Math.max(1, Math.min(reported, recentPageLimit))
-      : recentPageLimit;
-    const pages = await Promise.all(
-      Array.from({ length: pageCount - 1 }, (_, index) => index + 2).map((page) =>
-        readList<SearchableWooOrder>(
-          `orders?${orderListParams}&page=${page}`,
-          config,
+      ? Math.max(1, Math.min(reported, fallbackPageLimit))
+      : fallbackPageLimit;
+
+    for (
+      let firstPage = 2;
+      !matches.length && firstPage <= pageCount;
+      firstPage += fallbackBatchSize
+    ) {
+      const lastPage = Math.min(
+        firstPage + fallbackBatchSize - 1,
+        pageCount,
+      );
+      const pages = await Promise.all(
+        Array.from(
+          { length: lastPage - firstPage + 1 },
+          (_, index) => firstPage + index,
+        ).map((page) =>
+          readList<SearchableWooOrder>(
+            `orders?${orderListParams}&page=${page}`,
+            config,
+          ),
         ),
-      ),
-    );
-    matches = firstOrders.concat(pages.flat()).filter(matchesQuery);
+      );
+      matches = pages.flat().filter(matchesQuery);
+    }
   }
   return matches.map((order) => wooCustomerSearchMatch(order, statusLabels));
 }
