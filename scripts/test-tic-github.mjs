@@ -291,3 +291,5 @@ assert.equal((await createReview()).status, 400);
 console.log(
   'Revisión existente, creación simultánea y rechazo real verificados.',
 );
+
+await import('./test-tic-agent.mjs');

@@ -776,9 +776,14 @@ dialog.db-help { margin: auto; padding: 0; color: inherit; }
 .ai-welcome{margin:auto;display:grid;place-items:center;gap:7px;text-align:center;color:#8fa2ba;max-width:520px}
 .ai-welcome svg{width:30px;height:30px;color:#67e8c5}
 .ai-welcome b{color:#eaf1f8}
-.ai-proposal{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;background:#123d38;border:1px solid #287566;border-radius:9px;padding:11px 13px;color:#c9f8eb}
-.ai-proposal>svg{width:22px}
-.ai-proposal span{display:grid;gap:3px;font-size:12px}
+.ai-review{display:grid;gap:8px;min-width:0;color:#e7eef7}
+.ai-review h3,.ai-review p{margin:0}
+.ai-proposal{min-width:0;background:#123d38;border:1px solid #287566;border-radius:9px;padding:11px 13px;color:#c9f8eb}
+.ai-proposal summary{cursor:pointer;overflow-wrap:anywhere}
+.ai-proposal summary svg{width:16px;height:16px;vertical-align:middle}
+.ai-proposal button{margin-top:8px}
+.ai-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.ai-edit pre{margin:4px 0 0;padding:8px;max-height:240px;overflow:auto;background:#08101d;color:#e7eef7;white-space:pre}
 .ai-proposal button,.ai-agent form button{border:1px solid #2e8c79;background:#096957;color:#fff;border-radius:8px;padding:9px 13px;font-weight:750;cursor:pointer}
 .ai-agent form{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:stretch}
 .ai-agent form textarea{min-height:78px;resize:vertical;background:#08101d;border:1px solid #31435b;color:#e7eef7;border-radius:8px;padding:11px;outline:none}
@@ -787,4 +792,4 @@ dialog.db-help { margin: auto; padding: 0; color: inherit; }
 .ai-agent button:disabled{opacity:.5;cursor:not-allowed}
 .ai-agent>small{color:#7f93aa}
 .ai-error{margin:0;background:#4b2029;border:1px solid #8e3b4c;color:#ffd2da;padding:10px 12px;border-radius:8px}
-@media(max-width:850px){.ai-agent>header{display:grid}.ai-safety{white-space:normal;width:max-content;max-width:100%}.ai-context{grid-template-columns:1fr}.ai-agent form{grid-template-columns:1fr}.ai-proposal{grid-template-columns:auto 1fr}.ai-proposal button{grid-column:1/-1}.ai-chat article{max-width:95%}}
+@media(max-width:850px){.ai-agent>header{display:grid}.ai-safety{white-space:normal;width:max-content;max-width:100%}.ai-context{grid-template-columns:1fr}.ai-agent form{grid-template-columns:1fr}.ai-edit{grid-template-columns:1fr}.ai-chat article{max-width:95%}}
