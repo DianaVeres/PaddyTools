@@ -29,9 +29,9 @@ Abre este archivo primero desde **TIC → Desarrollo**. Es el mapa para saber d�
 
 1. Crea o selecciona una rama `codex/*`.
 2. Abre el archivo indicado en este mapa.
-3. Pide al agente que explique el archivo antes de modificarlo.
-4. Aplica la propuesta al editor y revisa la diferencia.
-5. Guarda en la rama.
+3. Pide al agente que localice y explique el código que quieres cambiar. Puedes empezar sin abrir un archivo.
+4. Revisa los bloques «Antes» y «Propuesta». Abre cada propuesta en el editor y verifica el archivo.
+5. Guarda cada archivo en la rama antes de abrir la siguiente propuesta.
 6. Ejecuta las pruebas.
 7. Crea la revisión.
 8. Comprueba la vista previa.
@@ -41,6 +41,6 @@ Abre este archivo primero desde **TIC → Desarrollo**. Es el mapa para saber d�
 
 - Nunca guardar claves, contraseñas o tokens en el código.
 - Nunca editar directamente `main`.
-- El agente solo conoce el archivo que está abierto.
+- El agente busca por nombres y rutas y lee archivos de la rama seleccionada. Una rama nueva parte de `main`; el agente lee la versión guardada en GitHub.
 - Los cambios de base de datos requieren especial cuidado: primero lectura y copia de seguridad.
-- Si no sabes dónde está una función, busca primero por el texto visible en pantalla o por la ruta de su API.
+- En «Archivos leídos» puedes ver de dónde obtuvo el contexto. Si un archivo cambió después de la consulta, solicita una propuesta nueva.

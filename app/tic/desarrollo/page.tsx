@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import '../tic.css';
+import type { AgentProposal } from '@/lib/tic-agent-repository';
 import { AiAgent } from './ai-agent';
 import { Releases } from './releases';
 
@@ -86,8 +87,9 @@ export default function DevelopmentPage() {
       controller.abort();
     };
   }, []);
-  async function openFile(file: string) {
-    if (dirty && !window.confirm('¿Descartar los cambios sin guardar?')) return;
+  async function openFile(file: string, proposal?: AgentProposal) {
+    if (busy || (proposal && dirty)) return false;
+    if (dirty && !window.confirm('¿Descartar los cambios sin guardar?')) return false;
     setBusy(true);
     setMessage('');
     try {
@@ -102,12 +104,18 @@ export default function DevelopmentPage() {
       };
       if (!res.ok || !data.sha || typeof data.content !== 'string')
         throw new Error(data.error || 'No se pudo abrir el archivo.');
-      setContent(data.content);
+      if (proposal && proposal.sha !== data.sha)
+        throw new Error('El archivo cambió en GitHub. Pide al agente una propuesta actualizada.');
       setSaved(data.content);
+      setContent(proposal ? proposal.content : data.content);
       setPath(file);
       setSha(data.sha);
+      if (proposal)
+        setMessage('Propuesta abierta en el editor. Revísala y guarda el archivo en la rama.');
+      return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Error de conexión.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -267,11 +275,12 @@ export default function DevelopmentPage() {
         }}
       />
       <AiAgent
+        key={branch}
         branch={branch}
         path={path}
-        content={content}
         disabled={busy}
-        apply={(proposal) => setContent(proposal)}
+        canApply={!dirty}
+        apply={(proposal) => openFile(proposal.path, proposal)}
       />
       <section className="dev-workspace">
         <aside>
